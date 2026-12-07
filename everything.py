@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Everything Linux — Modern Utilitarian Instant File Search
-Inspired by voidtools Everything, refined with Linear & Raycast craft.
-Powered by plocate (millisecond search across millions of files on all drives).
+Everything Linux — Instant File & Folder Search across all drives.
+Powered by plocate and built with Python + GTK3.
+Supports English (default) and Hebrew with live language switching and crisp vector Lucide icons.
 """
 
 import datetime
@@ -32,9 +32,11 @@ ICON_SVG = APP_DIR / "everything-linux.svg"
 
 HOME_DIR = Path.home()
 HOME_STR = str(HOME_DIR)
-CACHE_DIR = HOME_DIR / ".cache" / "everything-linux"
+CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME") or (HOME_DIR / ".cache")) / "everything-linux"
+CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME") or (HOME_DIR / ".config")) / "everything-linux"
 DB_PATH = CACHE_DIR / "everything.db"
 RECENT_PATH = CACHE_DIR / "recent_searches.json"
+SETTINGS_PATH = CONFIG_DIR / "settings.json"
 
 MAX_RESULTS = 500
 MAX_RECENT = 10
@@ -63,14 +65,354 @@ def is_wsl() -> bool:
     except Exception:
         return False
 
-# File type category definitions
+
+# =============================================================================
+# Localization (English default + Hebrew)
+# =============================================================================
+
+TRANSLATIONS = {
+    "en": {
+        "rtl": False,
+        "lang_code": "EN",
+        "lang_name": "English",
+        "lang_tooltip": "Switch language (English / Hebrew)",
+        "lang_heading": "Language",
+        "engine_badge": "plocate engine",
+        "items_compact_m": "{val:.2f}M items",
+        "items_compact_k": "{val:.1f}K items",
+        "items_compact_n": "{val} items",
+        "all_drives": "All Drives",
+        "all_drives_full": "All Drives on Computer",
+        "home_dir": "Home (~)",
+        "desktop_dir": "Desktop",
+        "downloads_dir": "Downloads",
+        "documents_dir": "Documents",
+        "pictures_dir": "Pictures",
+        "videos_dir": "Videos",
+        "music_dir": "Music",
+        "drive_prefix": "Drive: {name}",
+        "scope_tooltip": "Filter by drive or folder location",
+        "scope_heading": "Filter by Drive or Folder",
+        "choose_custom_folder": "Choose Custom Folder...",
+        "choose_folder_title": "Select Folder to Filter Search",
+        "choose_folder_ok": "Select Folder",
+        "refresh_tooltip": "Rescan and update index across all drives",
+        "search_placeholder": "Search files and folders across all drives...  (e.g. report, *.pdf, ext:mp4, folder:)",
+        "clear_search_tooltip": "Clear search (Esc)",
+        "cat_all": "All",
+        "cat_folders": "Folders",
+        "cat_files": "Files",
+        "cat_docs": "Documents",
+        "cat_images": "Images",
+        "cat_video": "Video",
+        "cat_audio": "Audio",
+        "cat_code": "Code",
+        "cat_archives": "Archives",
+        "cat_tooltip": "Filter: {label} ({shortcut})",
+        "ext_all": "Ext: All",
+        "ext_tooltip": "Filter by exact file extension (e.g. .pdf, .mp4, .py)",
+        "ext_heading": "Filter by Exact Extension",
+        "ext_placeholder": "e.g. pdf, mkv, srt...",
+        "ext_apply": "Apply",
+        "ext_clear": "Clear extension (Show all)",
+        "hide_hidden": "Hide Hidden",
+        "hide_hidden_tooltip": "Hide dotfiles and dot-folders (starting with '.')",
+        "reset_filters": "Reset",
+        "recent_title": "Recent:",
+        "clear_recent": "Clear",
+        "col_name": "Name",
+        "col_type": "Type",
+        "col_path": "Path",
+        "col_size": "Size",
+        "col_modified": "Modified",
+        "badge_folder": "Folder",
+        "badge_file": "File",
+        "welcome_title": "Instant search across all files and folders",
+        "welcome_sub": "Start typing above, or pick a file type / folder filter to browse immediately",
+        "tip_pdf": "All PDF documents on computer",
+        "tip_folder": "Folders matching 'backup'",
+        "tip_ext": "Combine extension and keyword",
+        "tip_alt": "Quick switch to Folders or Docs",
+        "empty_title": "No matching files or folders found",
+        "empty_sub": "Try adjusting your search keywords or resetting active filters",
+        "empty_reset_btn": "Reset All Filters",
+        "ctx_open_folder": "Open Containing Folder (Reveal File)",
+        "ctx_open_file": "Open File / Folder",
+        "ctx_open_term": "Open in Terminal Here",
+        "ctx_scope_here": "Filter Search Inside This Folder",
+        "ctx_filter_ext": "Filter by Extension (.{ext})",
+        "ctx_copy_path": "Copy Full Path",
+        "ctx_copy_name": "Copy Filename",
+        "status_ready": "Ready for instant search across all drives",
+        "status_zero": "0 results  -  {ms:.1f}ms",
+        "status_count": "{shown} results{flt}  -  {ms:.1f}ms",
+        "status_count_more": "{shown} of {total}+ results{flt}  -  {ms:.1f}ms",
+        "status_in_scope": "in {scope}",
+        "status_opened": "Opened: {path}",
+        "status_opened_folder": "Opened folder: {path}",
+        "status_opened_term": "Opened terminal in {path}",
+        "status_copied": "Copied to clipboard: {text}",
+        "status_err_open": "Open error: {err}",
+        "status_err_folder": "Error opening folder: {err}",
+        "status_indexing": "Updating drive index in background...",
+        "status_indexed_ok": "Drive index updated successfully",
+        "status_indexed_fallback": "Ready (using existing index)",
+        "hint_open": "Open",
+        "hint_folder": "Reveal Folder",
+        "hint_menu": "Menu",
+        "hint_right_click": "Right-Click",
+        "hint_filter": "Filter",
+        "date_today": "Today {hm}",
+        "date_yesterday": "Yesterday {hm}",
+    },
+    "he": {
+        "rtl": True,
+        "lang_code": "HE",
+        "lang_name": "עברית",
+        "lang_tooltip": "החלפת שפה (English / עברית)",
+        "lang_heading": "שפת ממשק",
+        "engine_badge": "מנוע plocate",
+        "items_compact_m": "{val:.2f}M קבצים",
+        "items_compact_k": "{val:.1f}K קבצים",
+        "items_compact_n": "{val} קבצים",
+        "all_drives": "כל הכוננים",
+        "all_drives_full": "כל הכוננים במחשב",
+        "home_dir": "תיקיית הבית (~)",
+        "desktop_dir": "שולחן עבודה (Desktop)",
+        "downloads_dir": "הורדות (Downloads)",
+        "documents_dir": "מסמכים (Documents)",
+        "pictures_dir": "תמונות (Pictures)",
+        "videos_dir": "סרטונים (Videos)",
+        "music_dir": "מוזיקה (Music)",
+        "drive_prefix": "כונן: {name}",
+        "scope_tooltip": "סינון לפי כונן או תיקיית מקור",
+        "scope_heading": "סנן לפי כונן או תיקייה",
+        "choose_custom_folder": "בחר תיקייה מותאמת אישית...",
+        "choose_folder_title": "בחר תיקייה לסינון חיפוש",
+        "choose_folder_ok": "בחר תיקייה",
+        "refresh_tooltip": "סרוק מחדש ועדכן את אינדקס כל הכוננים",
+        "search_placeholder": "חפש קבצים ותיקיות בכל הכוננים...  (למשל: דוח, *.pdf, ext:mp4, folder:)",
+        "clear_search_tooltip": "נקה חיפוש (Esc)",
+        "cat_all": "הכל",
+        "cat_folders": "תיקיות",
+        "cat_files": "קבצים",
+        "cat_docs": "מסמכים",
+        "cat_images": "תמונות",
+        "cat_video": "וידאו",
+        "cat_audio": "אודיו",
+        "cat_code": "קוד",
+        "cat_archives": "ארכיונים",
+        "cat_tooltip": "סנן: {label} ({shortcut})",
+        "ext_all": "סיומת: הכל",
+        "ext_tooltip": "סינון לפי סיומת קובץ ספציפית (למשל .pdf, .mp4, .py)",
+        "ext_heading": "סנן לפי סיומת מדויקת",
+        "ext_placeholder": "למשל: pdf, mkv, srt...",
+        "ext_apply": "החל",
+        "ext_clear": "נקה סיומת (הצג הכל)",
+        "hide_hidden": "הסתר מוסתרים",
+        "hide_hidden_tooltip": "הסתר תיקיות וקבצים מוסתרים (המתחילים בנקודה)",
+        "reset_filters": "אפס סינון",
+        "recent_title": "אחרונים:",
+        "clear_recent": "נקה",
+        "col_name": "שם",
+        "col_type": "סוג",
+        "col_path": "נתיב (תיקיית מקור)",
+        "col_size": "גודל",
+        "col_modified": "שונה",
+        "badge_folder": "תיקייה",
+        "badge_file": "קובץ",
+        "welcome_title": "חיפוש מיידי בכל הקבצים והתיקיות במחשב",
+        "welcome_sub": "התחל להקליד למעלה, או בחר מסנן סוג קובץ / תיקייה להצגה מיידית",
+        "tip_pdf": "כל קבצי ה-PDF במחשב",
+        "tip_folder": "תיקיות בלבד עם המילה backup",
+        "tip_ext": "סינון מהיר לפי סיומת ומילה",
+        "tip_alt": "מעבר מיידי לתיקיות או מסמכים",
+        "empty_title": "לא נמצאו קבצים או תיקיות תואמים",
+        "empty_sub": "נסה לשנות מילות חיפוש או לנקות מסננים פעילים",
+        "empty_reset_btn": "אפס את כל המסננים",
+        "ctx_open_folder": "פתח תיקיית מקור (והדגש קובץ)",
+        "ctx_open_file": "פתח קובץ / תיקייה",
+        "ctx_open_term": "פתח בטרמינל כאן",
+        "ctx_scope_here": "סנן חיפוש בתוך תיקייה זו",
+        "ctx_filter_ext": "סנן לפי סיומת (.{ext})",
+        "ctx_copy_path": "העתק נתיב מלא",
+        "ctx_copy_name": "העתק שם קובץ",
+        "status_ready": "מוכן לחיפוש מיידי בכל הכוננים",
+        "status_zero": "0 תוצאות  -  {ms:.1f}ms",
+        "status_count": "{shown} תוצאות{flt}  -  {ms:.1f}ms",
+        "status_count_more": "{shown} מתוך {total}+ תוצאות{flt}  -  {ms:.1f}ms",
+        "status_in_scope": "ב-{scope}",
+        "status_opened": "נפתח: {path}",
+        "status_opened_folder": "נפתחה תיקיית המקור: {path}",
+        "status_opened_term": "נפתח טרמינל ב-{path}",
+        "status_copied": "הועתק ללוח: {text}",
+        "status_err_open": "שגיאה בפתיחה: {err}",
+        "status_err_folder": "שגיאה בפתיחת תיקיית המקור: {err}",
+        "status_indexing": "מעדכן אינדקס כוננים ברקע...",
+        "status_indexed_ok": "אינדקס כל הכוננים עודכן בהצלחה",
+        "status_indexed_fallback": "מוכן לחיפוש (אינדקס קיים)",
+        "hint_open": "פתח",
+        "hint_folder": "תיקיית מקור",
+        "hint_menu": "תפריט",
+        "hint_right_click": "קליק ימני",
+        "hint_filter": "סינון",
+        "date_today": "היום {hm}",
+        "date_yesterday": "אתמול {hm}",
+    },
+}
+
+
+# =============================================================================
+# Crisp Inline Lucide-Style Vector Icons & Vector Flags (Zero Emojis!)
+# =============================================================================
+
+LUCIDE_PATHS = {
+    "search": '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+    "folder": '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+    "folder-open": '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
+    "hard-drive": '<line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" x2="6.01" y1="16" y2="16"/><line x1="10" x2="10.01" y1="16" y2="16"/>',
+    "home": '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+    "monitor": '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>',
+    "download": '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+    "file": '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
+    "file-text": '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+    "file-spreadsheet": '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/>',
+    "image": '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+    "film": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/>',
+    "music": '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+    "code": '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+    "archive": '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
+    "terminal": '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
+    "tag": '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
+    "eye-off": '<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/>',
+    "refresh-cw": '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+    "chevron-down": '<path d="m6 9 6 6 6-6"/>',
+    "x": '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+    "copy": '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+    "external-link": '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+    "filter": '<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>',
+    "history": '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+    "trash": '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+    "check": '<polyline points="20 6 9 17 4 12"/>',
+    "dot": '<circle cx="12" cy="12" r="5" fill="{color}" stroke="none"/>',
+}
+
+# Crisp Vector Flags (20x14 rounded rectangle)
+FLAG_SVGS = {
+    "en": (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="14" viewBox="0 0 20 14">'
+        '<defs><clipPath id="c"><rect x="0.5" y="0.5" width="19" height="13" rx="2"/></clipPath></defs>'
+        '<g clip-path="url(#c)">'
+        '<rect width="20" height="14" fill="#F8FAFC"/>'
+        '<rect y="0" width="20" height="1.55" fill="#C81E2B"/>'
+        '<rect y="3.1" width="20" height="1.55" fill="#C81E2B"/>'
+        '<rect y="6.2" width="20" height="1.55" fill="#C81E2B"/>'
+        '<rect y="9.3" width="20" height="1.55" fill="#C81E2B"/>'
+        '<rect y="12.4" width="20" height="1.6" fill="#C81E2B"/>'
+        '<rect x="0" y="0" width="9.2" height="7.75" fill="#1D3D8A"/>'
+        '<circle cx="2.0" cy="1.9" r="0.55" fill="#FFFFFF"/>'
+        '<circle cx="4.6" cy="1.9" r="0.55" fill="#FFFFFF"/>'
+        '<circle cx="7.2" cy="1.9" r="0.55" fill="#FFFFFF"/>'
+        '<circle cx="3.3" cy="3.85" r="0.55" fill="#FFFFFF"/>'
+        '<circle cx="5.9" cy="3.85" r="0.55" fill="#FFFFFF"/>'
+        '<circle cx="2.0" cy="5.8" r="0.55" fill="#FFFFFF"/>'
+        '<circle cx="4.6" cy="5.8" r="0.55" fill="#FFFFFF"/>'
+        '<circle cx="7.2" cy="5.8" r="0.55" fill="#FFFFFF"/>'
+        '</g>'
+        '<rect x="0.5" y="0.5" width="19" height="13" rx="2" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="0.9"/>'
+        '</svg>'
+    ),
+    "he": (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="14" viewBox="0 0 20 14">'
+        '<defs><clipPath id="c"><rect x="0.5" y="0.5" width="19" height="13" rx="2"/></clipPath></defs>'
+        '<g clip-path="url(#c)">'
+        '<rect width="20" height="14" fill="#F8FAFC"/>'
+        '<rect y="1.7" width="20" height="1.65" fill="#0038B8"/>'
+        '<rect y="10.65" width="20" height="1.65" fill="#0038B8"/>'
+        '<polygon points="10,4.55 12.15,8.25 7.85,8.25" fill="none" stroke="#0038B8" stroke-width="0.88" stroke-linejoin="miter"/>'
+        '<polygon points="10,9.45 12.15,5.75 7.85,5.75" fill="none" stroke="#0038B8" stroke-width="0.88" stroke-linejoin="miter"/>'
+        '</g>'
+        '<rect x="0.5" y="0.5" width="19" height="13" rx="2" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="0.9"/>'
+        '</svg>'
+    ),
+}
+
+_PIXBUF_CACHE = {}
+
+
+def get_lucide_pixbuf(name: str, size: int = 15, color: str = "#94A3B8", fill: str = "none") -> GdkPixbuf.Pixbuf:
+    cache_key = ("lucide", name, size, color, fill)
+    pb = _PIXBUF_CACHE.get(cache_key)
+    if pb is not None:
+        return pb
+
+    body = LUCIDE_PATHS.get(name, LUCIDE_PATHS["file"]).replace("{color}", color)
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" '
+        f'viewBox="0 0 24 24" fill="{fill}" stroke="{color}" '
+        f'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+        f'{body}</svg>'
+    ).encode("utf-8")
+
+    loader = GdkPixbuf.PixbufLoader.new_with_type("svg")
+    loader.set_size(size, size)
+    loader.write(svg)
+    loader.close()
+    pb = loader.get_pixbuf()
+    _PIXBUF_CACHE[cache_key] = pb
+    return pb
+
+
+def get_flag_pixbuf(lang: str, width: int = 20, height: int = 14) -> GdkPixbuf.Pixbuf:
+    cache_key = ("flag", lang, width, height)
+    pb = _PIXBUF_CACHE.get(cache_key)
+    if pb is not None:
+        return pb
+
+    svg = FLAG_SVGS.get(lang, FLAG_SVGS["en"]).encode("utf-8")
+    loader = GdkPixbuf.PixbufLoader.new_with_type("svg")
+    loader.set_size(width, height)
+    loader.write(svg)
+    loader.close()
+    pb = loader.get_pixbuf()
+    _PIXBUF_CACHE[cache_key] = pb
+    return pb
+
+
+def make_lucide_image(name: str, size: int = 15, color: str = "#94A3B8", fill: str = "none") -> Gtk.Image:
+    return Gtk.Image.new_from_pixbuf(get_lucide_pixbuf(name, size, color, fill))
+
+
+def make_flag_image(lang: str, width: int = 20, height: int = 14) -> Gtk.Image:
+    return Gtk.Image.new_from_pixbuf(get_flag_pixbuf(lang, width, height))
+
+
+def make_icon_menu_item(icon_name: str, label_text: str, icon_color: str = "#94A3B8") -> Gtk.MenuItem:
+    item = Gtk.MenuItem()
+    box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=9)
+    img = make_lucide_image(icon_name, 14, icon_color)
+    img.set_valign(Gtk.Align.CENTER)
+    lbl = Gtk.Label(label=label_text)
+    lbl.set_halign(Gtk.Align.START)
+    lbl.set_valign(Gtk.Align.CENTER)
+    box.pack_start(img, False, False, 0)
+    box.pack_start(lbl, True, True, 0)
+    item.add(box)
+    item._label_widget = lbl
+    return item
+
+
+# =============================================================================
+# Categories & File Extension Visual Mapping
+# =============================================================================
+
 CATEGORY_SPECS = [
-    ("all", "הכל", None, "Alt+1"),
-    ("folders", "תיקיות", None, "Alt+2"),
-    ("files", "קבצים", None, "Alt+3"),
+    ("all", "cat_all", None, "Alt+1"),
+    ("folders", "cat_folders", None, "Alt+2"),
+    ("files", "cat_files", None, "Alt+3"),
     (
         "docs",
-        "מסמכים",
+        "cat_docs",
         {
             "pdf", "doc", "docx", "odt", "rtf", "txt", "md", "markdown",
             "xls", "xlsx", "ods", "csv", "tsv", "ppt", "pptx", "odp",
@@ -80,7 +422,7 @@ CATEGORY_SPECS = [
     ),
     (
         "images",
-        "תמונות",
+        "cat_images",
         {
             "png", "jpg", "jpeg", "webp", "svg", "gif", "bmp", "tif", "tiff",
             "ico", "heic", "heif", "avif", "raw", "cr2", "nef", "arw", "dng",
@@ -90,7 +432,7 @@ CATEGORY_SPECS = [
     ),
     (
         "video",
-        "וידאו",
+        "cat_video",
         {
             "mp4", "mkv", "avi", "mov", "webm", "flv", "wmv", "m4v", "mpg",
             "mpeg", "ts", "m2ts", "3gp", "ogv", "vob", "srt", "ass",
@@ -99,7 +441,7 @@ CATEGORY_SPECS = [
     ),
     (
         "audio",
-        "אודיו",
+        "cat_audio",
         {
             "mp3", "flac", "wav", "ogg", "m4a", "aac", "opus", "wma", "aiff",
             "alac", "mid", "midi", "m3u", "m3u8",
@@ -108,7 +450,7 @@ CATEGORY_SPECS = [
     ),
     (
         "code",
-        "קוד",
+        "cat_code",
         {
             "py", "js", "ts", "tsx", "jsx", "html", "htm", "css", "scss",
             "sass", "less", "json", "yaml", "yml", "toml", "xml", "sql",
@@ -121,7 +463,7 @@ CATEGORY_SPECS = [
     ),
     (
         "archives",
-        "ארכיונים",
+        "cat_archives",
         {
             "zip", "tar", "gz", "tgz", "bz2", "xz", "7z", "rar", "zst",
             "lz4", "deb", "rpm", "appimage", "iso", "img", "dmg", "cab",
@@ -131,8 +473,8 @@ CATEGORY_SPECS = [
     ),
 ]
 
-CATEGORY_MAP = {key: exts for key, _label, exts, _shortcut in CATEGORY_SPECS}
-CATEGORY_LABELS = {key: label for key, label, _exts, _shortcut in CATEGORY_SPECS}
+CATEGORY_MAP = {key: exts for key, _tkey, exts, _shortcut in CATEGORY_SPECS}
+CATEGORY_TKEY = {key: tkey for key, tkey, _exts, _shortcut in CATEGORY_SPECS}
 
 POPULAR_EXTENSIONS = [
     "pdf", "docx", "xlsx", "txt",
@@ -142,57 +484,64 @@ POPULAR_EXTENSIONS = [
     "zip", "tar.gz", "deb", "AppImage",
 ]
 
-# Extension -> (icon_name, category_color_hex)
-EXT_ICON_MAP = {
-    "pdf": ("application-pdf", "#F87171"),
-    "doc": ("x-office-document", "#60A5FA"),
-    "docx": ("x-office-document", "#60A5FA"),
-    "odt": ("x-office-document", "#60A5FA"),
-    "txt": ("text-x-generic", "#94A3B8"),
-    "md": ("text-markdown", "#94A3B8"),
-    "xls": ("x-office-spreadsheet", "#34D399"),
-    "xlsx": ("x-office-spreadsheet", "#34D399"),
-    "csv": ("x-office-spreadsheet", "#34D399"),
-    "ppt": ("x-office-presentation", "#FB923C"),
-    "pptx": ("x-office-presentation", "#FB923C"),
-    "png": ("image-x-generic", "#34D399"),
-    "jpg": ("image-x-generic", "#34D399"),
-    "jpeg": ("image-x-generic", "#34D399"),
-    "webp": ("image-x-generic", "#34D399"),
-    "svg": ("image-svg+xml", "#34D399"),
-    "gif": ("image-x-generic", "#34D399"),
-    "mp4": ("video-x-generic", "#C084FC"),
-    "mkv": ("video-x-generic", "#C084FC"),
-    "avi": ("video-x-generic", "#C084FC"),
-    "mov": ("video-x-generic", "#C084FC"),
-    "webm": ("video-x-generic", "#C084FC"),
-    "mp3": ("audio-x-generic", "#F472B6"),
-    "flac": ("audio-x-generic", "#F472B6"),
-    "wav": ("audio-x-generic", "#F472B6"),
-    "ogg": ("audio-x-generic", "#F472B6"),
-    "m4a": ("audio-x-generic", "#F472B6"),
-    "py": ("text-x-python", "#38BDF8"),
-    "js": ("text-x-javascript", "#FACC15"),
-    "ts": ("text-x-typescript", "#38BDF8"),
-    "tsx": ("text-x-typescript", "#38BDF8"),
-    "jsx": ("text-x-javascript", "#FACC15"),
-    "html": ("text-html", "#FB923C"),
-    "css": ("text-css", "#38BDF8"),
-    "json": ("application-json", "#FBBF24"),
-    "sh": ("application-x-executable", "#4ADE80"),
-    "zip": ("package-x-generic", "#FB7185"),
-    "tar": ("package-x-generic", "#FB7185"),
-    "gz": ("package-x-generic", "#FB7185"),
-    "7z": ("package-x-generic", "#FB7185"),
-    "rar": ("package-x-generic", "#FB7185"),
-    "deb": ("application-x-deb", "#FB7185"),
-    "iso": ("application-x-cd-image", "#FB7185"),
-    "appimage": ("application-x-executable", "#FB923C"),
-    "desktop": ("application-x-desktop", "#94A3B8"),
+# Extension -> (lucide_icon_name, accent_color_hex)
+EXT_VISUAL_MAP = {
+    "pdf": ("file-text", "#F87171"),
+    "doc": ("file-text", "#60A5FA"),
+    "docx": ("file-text", "#60A5FA"),
+    "odt": ("file-text", "#60A5FA"),
+    "txt": ("file-text", "#94A3B8"),
+    "md": ("file-text", "#94A3B8"),
+    "xls": ("file-spreadsheet", "#34D399"),
+    "xlsx": ("file-spreadsheet", "#34D399"),
+    "ods": ("file-spreadsheet", "#34D399"),
+    "csv": ("file-spreadsheet", "#34D399"),
+    "ppt": ("file-text", "#FB923C"),
+    "pptx": ("file-text", "#FB923C"),
+    "png": ("image", "#34D399"),
+    "jpg": ("image", "#34D399"),
+    "jpeg": ("image", "#34D399"),
+    "webp": ("image", "#34D399"),
+    "svg": ("image", "#34D399"),
+    "gif": ("image", "#34D399"),
+    "mp4": ("film", "#C084FC"),
+    "mkv": ("film", "#C084FC"),
+    "avi": ("film", "#C084FC"),
+    "mov": ("film", "#C084FC"),
+    "webm": ("film", "#C084FC"),
+    "mp3": ("music", "#F472B6"),
+    "flac": ("music", "#F472B6"),
+    "wav": ("music", "#F472B6"),
+    "ogg": ("music", "#F472B6"),
+    "m4a": ("music", "#F472B6"),
+    "py": ("code", "#38BDF8"),
+    "js": ("code", "#FACC15"),
+    "ts": ("code", "#38BDF8"),
+    "tsx": ("code", "#38BDF8"),
+    "jsx": ("code", "#FACC15"),
+    "html": ("code", "#FB923C"),
+    "css": ("code", "#38BDF8"),
+    "json": ("code", "#FBBF24"),
+    "yaml": ("code", "#FBBF24"),
+    "yml": ("code", "#FBBF24"),
+    "sh": ("terminal", "#4ADE80"),
+    "bash": ("terminal", "#4ADE80"),
+    "zip": ("archive", "#FB7185"),
+    "tar": ("archive", "#FB7185"),
+    "gz": ("archive", "#FB7185"),
+    "tar.gz": ("archive", "#FB7185"),
+    "7z": ("archive", "#FB7185"),
+    "rar": ("archive", "#FB7185"),
+    "deb": ("archive", "#FB7185"),
+    "iso": ("archive", "#FB7185"),
+    "appimage": ("terminal", "#FB923C"),
+    "desktop": ("file", "#94A3B8"),
 }
 
+VALID_EXT_RE = re.compile(r"^[a-z0-9]{1,8}$")
+
 CSS = b"""
-/* === Modern Utilitarian Theme (Everything x Linear x Raycast) === */
+/* === Modern Utilitarian Theme (Obsidian Precision) === */
 window, window.background {
     background-color: #0D0F13;
     color: #ECEFF4;
@@ -257,8 +606,8 @@ headerbar.modern-header button.titlebutton.close:hover {
     padding: 4px 10px;
     min-height: 26px;
     font-size: 12px;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-    transition: all 120ms ease;
+    box-shadow: none;
+    transition: none;
 }
 .header-tool-btn:hover {
     background-color: #202632;
@@ -272,6 +621,12 @@ headerbar.modern-header button.titlebutton.close:hover {
 }
 .icon-only-btn {
     padding: 4px 8px;
+}
+.lang-code-lbl {
+    font-family: "JetBrainsMono NF", "DejaVu Sans Mono", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: #CBD5E1;
 }
 
 /* Command Palette Search Deck */
@@ -291,14 +646,6 @@ headerbar.modern-header button.titlebutton.close:hover {
 .search-shell.focused {
     border: 1px solid #EA6A12;
     box-shadow: none;
-}
-.search-icon {
-    color: #6E7889;
-    margin-left: 6px;
-    margin-right: 4px;
-}
-.search-shell.focused .search-icon {
-    color: #FB923C;
 }
 entry.command-entry,
 entry.command-entry:focus,
@@ -331,16 +678,14 @@ entry.command-entry selection {
     background-color: transparent;
     border: none;
     box-shadow: none;
-    color: #6E7889;
-    padding: 2px 6px;
+    padding: 3px 5px;
     min-height: 22px;
     min-width: 22px;
     border-radius: 6px;
-    font-size: 13px;
+    transition: none;
 }
 .search-clear-btn:hover {
-    background-color: rgba(255, 255, 255, 0.07);
-    color: #F8FAFC;
+    background-color: rgba(255, 255, 255, 0.08);
 }
 .latency-badge {
     background-color: rgba(255, 255, 255, 0.05);
@@ -379,7 +724,7 @@ entry.command-entry selection {
     font-size: 12.5px;
     font-weight: 500;
     box-shadow: none;
-    transition: all 100ms ease;
+    transition: none;
 }
 .filter-pill:hover {
     background-color: rgba(255, 255, 255, 0.05);
@@ -406,6 +751,7 @@ entry.command-entry selection {
     min-height: 26px;
     font-size: 12px;
     box-shadow: none;
+    transition: none;
 }
 .ext-btn:hover {
     background-color: #1F2530;
@@ -428,6 +774,7 @@ entry.command-entry selection {
     min-height: 24px;
     font-size: 11.5px;
     box-shadow: none;
+    transition: none;
 }
 .reset-filter-btn:hover {
     background-color: rgba(239, 68, 68, 0.20);
@@ -455,6 +802,7 @@ entry.command-entry selection {
     min-height: 22px;
     font-size: 11.5px;
     box-shadow: none;
+    transition: none;
 }
 .recent-chip:hover {
     background-color: #1E2430;
@@ -470,12 +818,13 @@ entry.command-entry selection {
     font-size: 11.5px;
     padding: 1px 6px;
     min-height: 20px;
+    transition: none;
 }
 .subtle-link-btn:hover {
     color: #F87171;
 }
 
-/* Dense Modern Utilitarian TreeView */
+/* Dense Results TreeView */
 scrolledwindow {
     background-color: #0D0F13;
     border: none;
@@ -512,9 +861,10 @@ treeview.results-tree header button {
     font-weight: 700;
     border: none;
     border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-    border-left: 1px solid rgba(255, 255, 255, 0.04);
+    border-right: 1px solid rgba(255, 255, 255, 0.04);
     padding: 6px 10px;
     box-shadow: none;
+    transition: none;
 }
 treeview.results-tree header button:hover {
     background-color: #181C25;
@@ -537,7 +887,7 @@ scrollbar slider:hover {
     background-color: rgba(255, 255, 255, 0.24);
 }
 
-/* Popover Surfaces (Linear / Raycast Glass Menu) */
+/* Popover Surfaces */
 popover.modern-popover {
     background-color: #161A22;
     border: 1px solid rgba(255, 255, 255, 0.12);
@@ -561,6 +911,7 @@ popover.modern-popover {
     min-height: 26px;
     font-size: 12.5px;
     box-shadow: none;
+    transition: none;
 }
 .popover-item:hover {
     background-color: rgba(255, 255, 255, 0.07);
@@ -583,6 +934,7 @@ popover.modern-popover {
     font-family: "JetBrainsMono NF", "DejaVu Sans Mono", monospace;
     font-size: 11.5px;
     box-shadow: none;
+    transition: none;
 }
 .ext-chip:hover {
     background-color: rgba(249, 115, 22, 0.18);
@@ -598,6 +950,7 @@ entry.popover-entry {
     padding: 5px 9px;
     font-family: "JetBrainsMono NF", "DejaVu Sans Mono", monospace;
     font-size: 12.5px;
+    transition: none;
 }
 entry.popover-entry:focus {
     border-color: rgba(249, 115, 22, 0.70);
@@ -671,20 +1024,16 @@ menu.modern-menu menuitem:hover {
     color: #6E7889;
     font-size: 11.5px;
 }
-.status-dot-ok {
-    color: #34D399;
-    font-size: 10px;
-}
-.status-dot-busy {
-    color: #FB923C;
-    font-size: 10px;
-}
 """
 
 
+# =============================================================================
+# Helpers
+# =============================================================================
+
 def format_size(num_bytes: int) -> str:
     if num_bytes < 0:
-        return "—"
+        return "-"
     if num_bytes < 1024:
         return f"{num_bytes} B"
     val = float(num_bytes)
@@ -695,29 +1044,32 @@ def format_size(num_bytes: int) -> str:
     return f"{val:.1f} PB"
 
 
-def format_mtime(ts: float) -> str:
+def format_mtime(ts: float, lang: str) -> str:
     if ts <= 0:
-        return "—"
+        return "-"
+    t = TRANSLATIONS.get(lang, TRANSLATIONS["en"])
     try:
         dt = datetime.datetime.fromtimestamp(ts)
         now = datetime.datetime.now()
+        hm = dt.strftime("%H:%M")
         if dt.date() == now.date():
-            return f"היום {dt.strftime('%H:%M')}"
+            return t["date_today"].format(hm=hm)
         if dt.date() == (now - datetime.timedelta(days=1)).date():
-            return f"אתמול {dt.strftime('%H:%M')}"
+            return t["date_yesterday"].format(hm=hm)
         if dt.year == now.year:
-            return dt.strftime("%d/%m %H:%M")
+            return dt.strftime("%b %d %H:%M") if lang == "en" else dt.strftime("%d/%m %H:%M")
         return dt.strftime("%Y-%m-%d")
     except Exception:
-        return "—"
+        return "-"
 
 
-def format_count_compact(n: int) -> str:
+def format_count_compact(n: int, lang: str) -> str:
+    t = TRANSLATIONS.get(lang, TRANSLATIONS["en"])
     if n >= 1_000_000:
-        return f"{n / 1_000_000:.2f}M קבצים"
+        return t["items_compact_m"].format(val=n / 1_000_000)
     if n >= 1_000:
-        return f"{n / 1_000:.1f}K קבצים"
-    return f"{n} קבצים"
+        return t["items_compact_k"].format(val=n / 1_000)
+    return t["items_compact_n"].format(val=n)
 
 
 def shorten_home(path_str: str) -> str:
@@ -738,7 +1090,6 @@ def highlight_name_markup(filename: str, tokens: list) -> str:
     if not clean_tokens:
         return f'<span foreground="#F1F5F9" weight="600">{escaped}</span>'
 
-    # Sort longest first to avoid partial overlap
     clean_tokens.sort(key=len, reverse=True)
     pattern = "|".join(re.escape(t) for t in clean_tokens[:4])
     try:
@@ -760,17 +1111,17 @@ def highlight_name_markup(filename: str, tokens: list) -> str:
         return f'<span foreground="#F1F5F9" weight="600">{escaped}</span>'
 
 
-VALID_EXT_RE = re.compile(r"^[a-z0-9]{1,8}$")
-
-
-def classify_file_visuals(name: str, is_dir: bool):
-    """Returns (icon_name, type_badge_markup, type_sort_key)."""
+def classify_file_visuals(name: str, is_dir: bool, lang: str):
+    """Returns (GdkPixbuf, type_badge_markup, type_sort_key)."""
+    t = TRANSLATIONS.get(lang, TRANSLATIONS["en"])
     if is_dir:
+        pb = get_lucide_pixbuf("folder", 15, "#FBBF24", "rgba(251,191,36,0.16)")
         return (
-            "folder-yellow",
-            '<span foreground="#FBBF24" weight="600">תיקייה</span>',
+            pb,
+            f'<span foreground="#FBBF24" weight="600">{html.escape(t["badge_folder"])}</span>',
             "0_folder",
         )
+
     lower = name.lower()
     if lower.endswith(".tar.gz"):
         ext = "tar.gz"
@@ -784,61 +1135,65 @@ def classify_file_visuals(name: str, is_dir: bool):
         ext = ""
 
     if not ext:
+        pb = get_lucide_pixbuf("file", 15, "#64748B")
         return (
-            "text-x-generic",
-            '<span foreground="#64748B">קובץ</span>',
+            pb,
+            f'<span foreground="#64748B">{html.escape(t["badge_file"])}</span>',
             "z_file",
         )
 
-    icon_name, color = EXT_ICON_MAP.get(ext, ("text-x-generic", "#94A3B8"))
+    icon_name, color = EXT_VISUAL_MAP.get(ext, ("file", "#94A3B8"))
+    pb = get_lucide_pixbuf(icon_name, 15, color)
     label = ext.upper()[:8]
     return (
-        icon_name,
+        pb,
         f'<span foreground="{color}" weight="600">{html.escape(label)}</span>',
         f"1_{ext}",
     )
 
 
-def discover_scopes() -> list:
-    """Returns list of (label, path_or_empty, icon_emoji)."""
+def discover_scopes(lang: str) -> list:
+    """Returns list of (label, path_or_empty, lucide_icon_name)."""
+    t = TRANSLATIONS.get(lang, TRANSLATIONS["en"])
     scopes = [
-        ("כל הכוננים במחשב", "", "💻"),
-        ("תיקיית הבית (~)", HOME_STR, "🏠"),
+        (t["all_drives_full"], "", "hard-drive"),
+        (t["home_dir"], HOME_STR, "home"),
     ]
     std_dirs = [
-        ("שולחן עבודה (Desktop)", HOME_DIR / "Desktop", "🖥️"),
-        ("הורדות (Downloads)", HOME_DIR / "Downloads", "⬇️"),
-        ("מסמכים (Documents)", HOME_DIR / "Documents", "📄"),
-        ("תמונות (Pictures)", HOME_DIR / "Pictures", "🖼️"),
-        ("סרטונים (Videos)", HOME_DIR / "Videos", "🎬"),
-        ("מוזיקה (Music)", HOME_DIR / "Music", "🎵"),
+        (t["desktop_dir"], HOME_DIR / "Desktop", "monitor"),
+        (t["downloads_dir"], HOME_DIR / "Downloads", "download"),
+        (t["documents_dir"], HOME_DIR / "Documents", "file-text"),
+        (t["pictures_dir"], HOME_DIR / "Pictures", "image"),
+        (t["videos_dir"], HOME_DIR / "Videos", "film"),
+        (t["music_dir"], HOME_DIR / "Music", "music"),
     ]
-    for label, p, icon in std_dirs:
+    for label, p, icon_name in std_dirs:
         if p.exists() and p.is_dir():
-            scopes.append((label, str(p), icon))
+            scopes.append((label, str(p), icon_name))
 
-    # Detect mounted secondary/external drives under /media, /mnt, /run/media
-    drive_roots = []
-    for base in (Path("/media"), Path("/mnt"), Path("/run/media")):
-        if not base.exists():
-            continue
-        try:
-            for child in sorted(base.iterdir()):
-                if not child.is_dir():
-                    continue
-                # /media/<user>/<drive>
-                if child.name == os.getenv("USER", "") or child.name == HOME_DIR.name:
-                    for sub in sorted(child.iterdir()):
-                        if sub.is_dir():
-                            drive_roots.append((f"כונן: {sub.name}", str(sub), "💾"))
-                else:
-                    drive_roots.append((f"כונן: {child.name}", str(child), "💾"))
-        except PermissionError:
-            pass
+    if not is_wsl():
+        for base in (Path("/media"), Path("/mnt"), Path("/run/media")):
+            if not base.exists():
+                continue
+            try:
+                for child in sorted(base.iterdir()):
+                    if not child.is_dir():
+                        continue
+                    if child.name == os.getenv("USER", "") or child.name == HOME_DIR.name:
+                        for sub in sorted(child.iterdir()):
+                            if sub.is_dir():
+                                scopes.append((t["drive_prefix"].format(name=sub.name), str(sub), "hard-drive"))
+                    else:
+                        scopes.append((t["drive_prefix"].format(name=child.name), str(child), "hard-drive"))
+            except PermissionError:
+                pass
 
-    scopes.extend(drive_roots)
     return scopes
 
+
+# =============================================================================
+# Main Window
+# =============================================================================
 
 class EverythingWindow(Gtk.ApplicationWindow):
     def __init__(self, app: Gtk.Application):
@@ -846,7 +1201,6 @@ class EverythingWindow(Gtk.ApplicationWindow):
         self.set_default_size(1120, 700)
         self.set_position(Gtk.WindowPosition.CENTER)
 
-        # Crisp app icon
         icon_file = ICON_PNG if ICON_PNG.exists() else ICON_SVG
         if icon_file.exists():
             try:
@@ -855,13 +1209,18 @@ class EverythingWindow(Gtk.ApplicationWindow):
                 pass
 
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+
+        # Persistent language (Default: English)
+        self.lang = self.load_language_setting()
 
         # App State
         self.active_category = "all"
-        self.active_ext = ""  # e.g., "pdf"
-        self.active_scope_path = ""  # "" = all drives
-        self.active_scope_label = "כל הכוננים"
+        self.active_ext = ""
+        self.active_scope_path = ""
+        self.active_scope_label = ""
         self.hide_hidden = False
+        self.indexed_count = None
 
         self.search_timer_id = None
         self.recent_save_timer_id = None
@@ -870,7 +1229,7 @@ class EverythingWindow(Gtk.ApplicationWindow):
         self.is_indexing = False
         self.recent_searches = self.load_recent_searches()
         self.category_buttons = {}
-        self.context_path = ""
+        self.main_vbox = None
 
         self.apply_css()
         self.build_ui()
@@ -881,6 +1240,31 @@ class EverythingWindow(Gtk.ApplicationWindow):
         GLib.idle_add(self.load_db_stats_async)
         GLib.idle_add(self.check_and_update_index, False)
 
+    def tr(self, key: str, **kwargs) -> str:
+        val = TRANSLATIONS.get(self.lang, TRANSLATIONS["en"]).get(key, key)
+        return val.format(**kwargs) if kwargs else val
+
+    def load_language_setting(self) -> str:
+        try:
+            if SETTINGS_PATH.exists():
+                data = json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
+                lang = data.get("lang", "en")
+                if lang in TRANSLATIONS:
+                    return lang
+        except Exception:
+            pass
+        return "en"
+
+    def save_language_setting(self, lang: str):
+        try:
+            CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+            SETTINGS_PATH.write_text(
+                json.dumps({"lang": lang}, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+        except Exception:
+            pass
+
     def apply_css(self):
         provider = Gtk.CssProvider()
         provider.load_from_data(CSS)
@@ -890,18 +1274,45 @@ class EverythingWindow(Gtk.ApplicationWindow):
                 screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_USER
             )
 
+    def switch_language(self, new_lang: str):
+        if new_lang not in TRANSLATIONS or new_lang == self.lang:
+            if hasattr(self, "lang_popover"):
+                self.lang_popover.popdown()
+            return
+
+        # Preserve current query & filters
+        saved_query = self.search_entry.get_text() if hasattr(self, "search_entry") else ""
+        self.lang = new_lang
+        self.save_language_setting(new_lang)
+
+        # Rebuild UI seamlessly in the new language and text direction
+        self.build_ui(restore_query=saved_query)
+        self.refresh_recent_bar()
+        if saved_query.strip() or self.has_active_filters():
+            self.trigger_live_refresh()
+
     # -------------------- UI Construction --------------------
 
-    def build_ui(self):
-        Gtk.Widget.set_default_direction(Gtk.TextDirection.RTL)
+    def build_ui(self, restore_query: str = ""):
+        direction = Gtk.TextDirection.RTL if TRANSLATIONS[self.lang]["rtl"] else Gtk.TextDirection.LTR
+        Gtk.Widget.set_default_direction(direction)
+        self.set_direction(direction)
+
+        # Tear down previous content if rebuilding on language switch
+        if self.main_vbox is not None:
+            self.remove(self.main_vbox)
+            self.main_vbox.destroy()
+            self.main_vbox = None
+        self.category_buttons = {}
 
         # Custom Integrated CSD HeaderBar
         header = Gtk.HeaderBar()
         header.set_show_close_button(True)
+        header.set_direction(direction)
         header.get_style_context().add_class("modern-header")
         self.set_titlebar(header)
 
-        # Brand identity on Start side (Right in RTL)
+        # Brand identity on Start side
         brand_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         icon_file = ICON_PNG if ICON_PNG.exists() else ICON_SVG
         if icon_file.exists():
@@ -915,35 +1326,64 @@ class EverythingWindow(Gtk.ApplicationWindow):
         title_lbl.get_style_context().add_class("brand-title")
         brand_box.pack_start(title_lbl, False, False, 0)
 
-        self.index_count_lbl = Gtk.Label(label="מנוע plocate")
+        badge_text = (
+            format_count_compact(self.indexed_count, self.lang)
+            if self.indexed_count is not None
+            else self.tr("engine_badge")
+        )
+        self.index_count_lbl = Gtk.Label(label=badge_text)
         self.index_count_lbl.get_style_context().add_class("index-count-pill")
         self.index_count_lbl.set_valign(Gtk.Align.CENTER)
         brand_box.pack_start(self.index_count_lbl, False, False, 0)
         header.pack_start(brand_box)
 
-        # Scope Selector + Index Refresh on End side (Left in RTL)
+        # End side controls: Scope Selector, Refresh Index, Language Flag Switcher
         self.scope_btn = Gtk.MenuButton()
         self.scope_btn.get_style_context().add_class("header-tool-btn")
-        self.scope_btn_label = Gtk.Label(label="📁  כל הכוננים  ▾")
-        self.scope_btn.add(self.scope_btn_label)
-        self.scope_btn.set_tooltip_text("סינון לפי כונן או תיקיית מקור")
+        scope_btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.scope_btn_icon = make_lucide_image("folder", 14, "#FBBF24")
+        self.scope_btn_label = Gtk.Label(label=self.tr("all_drives"))
+        scope_chev = make_lucide_image("chevron-down", 13, "#8B95A5")
+        scope_btn_box.pack_start(self.scope_btn_icon, False, False, 0)
+        scope_btn_box.pack_start(self.scope_btn_label, False, False, 0)
+        scope_btn_box.pack_start(scope_chev, False, False, 0)
+        self.scope_btn.add(scope_btn_box)
+        self.scope_btn.set_tooltip_text(self.tr("scope_tooltip"))
         self.scope_popover = self.build_scope_popover()
         self.scope_btn.set_popover(self.scope_popover)
         header.pack_end(self.scope_btn)
 
+        # Language Switcher with Crisp Vector Flag (NO emoji!)
+        self.lang_btn = Gtk.MenuButton()
+        self.lang_btn.get_style_context().add_class("header-tool-btn")
+        lang_btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        lang_flag = make_flag_image(self.lang, 20, 14)
+        lang_code = Gtk.Label(label=self.tr("lang_code"))
+        lang_code.get_style_context().add_class("lang-code-lbl")
+        lang_chev = make_lucide_image("chevron-down", 12, "#8B95A5")
+        lang_btn_box.pack_start(lang_flag, False, False, 0)
+        lang_btn_box.pack_start(lang_code, False, False, 0)
+        lang_btn_box.pack_start(lang_chev, False, False, 0)
+        self.lang_btn.add(lang_btn_box)
+        self.lang_btn.set_tooltip_text(self.tr("lang_tooltip"))
+        self.lang_popover = self.build_lang_popover()
+        self.lang_btn.set_popover(self.lang_popover)
+        header.pack_end(self.lang_btn)
+
         self.index_btn = Gtk.Button()
         self.index_btn.get_style_context().add_class("header-tool-btn")
         self.index_btn.get_style_context().add_class("icon-only-btn")
-        self.index_btn.set_image(
-            Gtk.Image.new_from_icon_name("view-refresh-symbolic", Gtk.IconSize.BUTTON)
-        )
-        self.index_btn.set_tooltip_text("סרוק מחדש ועדכן את אינדקס כל הכוננים")
+        self.index_btn.set_image(make_lucide_image("refresh-cw", 14, "#CBD5E1"))
+        self.index_btn.set_tooltip_text(self.tr("refresh_tooltip"))
+        self.index_btn.set_sensitive(not self.is_indexing)
         self.index_btn.connect("clicked", lambda _b: self.check_and_update_index(True))
         header.pack_end(self.index_btn)
 
+        header.show_all()
+
         # Root container
-        main_vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-        self.add(main_vbox)
+        self.main_vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.add(self.main_vbox)
 
         # === Command Palette Search Deck ===
         cmd_deck = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
@@ -952,16 +1392,16 @@ class EverythingWindow(Gtk.ApplicationWindow):
         self.search_shell = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         self.search_shell.get_style_context().add_class("search-shell")
 
-        search_icon = Gtk.Image.new_from_icon_name("edit-find-symbolic", Gtk.IconSize.MENU)
-        search_icon.get_style_context().add_class("search-icon")
-        self.search_shell.pack_start(search_icon, False, False, 2)
+        self.search_icon_img = make_lucide_image("search", 16, "#6E7889")
+        self.search_icon_img.set_valign(Gtk.Align.CENTER)
+        self.search_shell.pack_start(self.search_icon_img, False, False, 4)
 
         search_overlay = Gtk.Overlay()
 
         self.search_entry = Gtk.Entry()
         self.search_entry.get_style_context().add_class("command-entry")
         self.search_entry.set_has_frame(False)
-        self.search_entry.set_alignment(1.0)
+        self.search_entry.set_alignment(1.0 if TRANSLATIONS[self.lang]["rtl"] else 0.0)
         self.search_entry.connect("changed", self.on_search_changed)
         self.search_entry.connect("activate", self.on_search_activate)
         self.search_entry.connect("focus-in-event", self._on_search_focus_in)
@@ -969,9 +1409,7 @@ class EverythingWindow(Gtk.ApplicationWindow):
         self.search_entry.connect("key-press-event", self.on_search_entry_key_press)
         search_overlay.add(self.search_entry)
 
-        self.search_placeholder = Gtk.Label(
-            label="חפש קבצים ותיקיות בכל הכוננים...  (למשל: דוח, *.pdf, ext:mp4, folder:)"
-        )
+        self.search_placeholder = Gtk.Label(label=self.tr("search_placeholder"))
         self.search_placeholder.get_style_context().add_class("search-placeholder")
         self.search_placeholder.set_halign(Gtk.Align.START)
         self.search_placeholder.set_valign(Gtk.Align.CENTER)
@@ -986,10 +1424,11 @@ class EverythingWindow(Gtk.ApplicationWindow):
         self.latency_badge.set_no_show_all(True)
         self.search_shell.pack_end(self.latency_badge, False, False, 2)
 
-        self.clear_search_btn = Gtk.Button(label="✕")
+        self.clear_search_btn = Gtk.Button()
+        self.clear_search_btn.set_image(make_lucide_image("x", 14, "#8B95A5"))
         self.clear_search_btn.get_style_context().add_class("search-clear-btn")
         self.clear_search_btn.set_valign(Gtk.Align.CENTER)
-        self.clear_search_btn.set_tooltip_text("נקה חיפוש (Esc)")
+        self.clear_search_btn.set_tooltip_text(self.tr("clear_search_tooltip"))
         self.clear_search_btn.set_no_show_all(True)
         self.clear_search_btn.connect("clicked", self._on_clear_search_clicked)
         self.search_shell.pack_end(self.clear_search_btn, False, False, 0)
@@ -1000,25 +1439,27 @@ class EverythingWindow(Gtk.ApplicationWindow):
         self.search_shell.pack_end(self.kbd_hint_lbl, False, False, 2)
 
         cmd_deck.pack_start(self.search_shell, False, False, 0)
-        main_vbox.pack_start(cmd_deck, False, False, 0)
+        self.main_vbox.pack_start(cmd_deck, False, False, 0)
 
-        # === Precision Filter Bar (File Type / Folder Type / Exact Extension) ===
+        # === Precision Filter Bar ===
         filter_strip = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
         filter_strip.get_style_context().add_class("filter-strip")
 
         first_radio = None
-        for key, label, _exts, shortcut in CATEGORY_SPECS:
+        for key, tkey, _exts, shortcut in CATEGORY_SPECS:
+            label = self.tr(tkey)
             btn = Gtk.RadioButton.new_with_label_from_widget(first_radio, label)
             if first_radio is None:
                 first_radio = btn
-            btn.set_mode(False)  # Render as sleek pill button, not radio circle
+            btn.set_mode(False)
             btn.get_style_context().add_class("filter-pill")
-            btn.set_tooltip_text(f"סנן: {label} ({shortcut})")
+            btn.set_tooltip_text(self.tr("cat_tooltip", label=label, shortcut=shortcut))
+            if key == self.active_category:
+                btn.set_active(True)
             btn.connect("toggled", self.on_category_toggled, key)
             self.category_buttons[key] = btn
             filter_strip.pack_start(btn, False, False, 0)
 
-        # Hairline separator
         sep = Gtk.Box()
         sep.get_style_context().add_class("filter-sep")
         filter_strip.pack_start(sep, False, False, 4)
@@ -1026,68 +1467,87 @@ class EverythingWindow(Gtk.ApplicationWindow):
         # Exact Extension Popover Button
         self.ext_btn = Gtk.MenuButton()
         self.ext_btn.get_style_context().add_class("ext-btn")
-        self.ext_btn_label = Gtk.Label(label="סיומת: הכל ▾")
-        self.ext_btn.add(self.ext_btn_label)
-        self.ext_btn.set_tooltip_text("סינון לפי סיומת קובץ ספציפית (למשל .pdf, .mp4, .py)")
+        ext_btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+        ext_btn_box.pack_start(make_lucide_image("tag", 13, "#9AA4B4"), False, False, 0)
+        self.ext_btn_label = Gtk.Label(label=self.tr("ext_all"))
+        ext_btn_box.pack_start(self.ext_btn_label, False, False, 0)
+        ext_btn_box.pack_start(make_lucide_image("chevron-down", 12, "#8B95A5"), False, False, 0)
+        self.ext_btn.add(ext_btn_box)
+        self.ext_btn.set_tooltip_text(self.tr("ext_tooltip"))
         self.ext_popover = self.build_ext_popover()
         self.ext_btn.set_popover(self.ext_popover)
         filter_strip.pack_start(self.ext_btn, False, False, 0)
 
         # Hide Hidden Files/Folders Toggle
-        self.hidden_toggle = Gtk.ToggleButton(label="הסתר מוסתרים")
+        self.hidden_toggle = Gtk.ToggleButton()
+        hid_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+        hid_box.pack_start(make_lucide_image("eye-off", 13, "#8E98A8"), False, False, 0)
+        hid_box.pack_start(Gtk.Label(label=self.tr("hide_hidden")), False, False, 0)
+        self.hidden_toggle.add(hid_box)
         self.hidden_toggle.get_style_context().add_class("filter-pill")
-        self.hidden_toggle.set_tooltip_text("הסתר תיקיות וקבצים מוסתרים (המתחילים בנקודה)")
+        self.hidden_toggle.set_tooltip_text(self.tr("hide_hidden_tooltip"))
+        self.hidden_toggle.set_active(self.hide_hidden)
         self.hidden_toggle.connect("toggled", self.on_hidden_toggled)
         filter_strip.pack_start(self.hidden_toggle, False, False, 2)
 
-        # Reset Filters Button (visible only when filters are active)
-        self.reset_filters_btn = Gtk.Button(label="✕ אפס סינון")
+        # Reset Filters Button
+        self.reset_filters_btn = Gtk.Button()
+        rst_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        rst_box.pack_start(make_lucide_image("x", 12, "#FCA5A5"), False, False, 0)
+        rst_box.pack_start(Gtk.Label(label=self.tr("reset_filters")), False, False, 0)
+        self.reset_filters_btn.add(rst_box)
         self.reset_filters_btn.get_style_context().add_class("reset-filter-btn")
         self.reset_filters_btn.set_no_show_all(True)
         self.reset_filters_btn.connect("clicked", lambda _b: self.reset_all_filters())
         filter_strip.pack_end(self.reset_filters_btn, False, False, 0)
 
-        main_vbox.pack_start(filter_strip, False, False, 0)
+        self.main_vbox.pack_start(filter_strip, False, False, 0)
 
         # === Compact Recent Searches Strip ===
         self.recent_strip = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self.recent_strip.get_style_context().add_class("recent-strip")
 
-        recent_lbl = Gtk.Label(label="אחרונים:")
+        recent_hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+        recent_hdr.pack_start(make_lucide_image("history", 13, "#647082"), False, False, 0)
+        recent_lbl = Gtk.Label(label=self.tr("recent_title"))
         recent_lbl.get_style_context().add_class("recent-title")
-        self.recent_strip.pack_start(recent_lbl, False, False, 0)
+        recent_hdr.pack_start(recent_lbl, False, False, 0)
+        self.recent_strip.pack_start(recent_hdr, False, False, 0)
 
         self.recent_chips_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         self.recent_strip.pack_start(self.recent_chips_box, True, True, 0)
 
-        self.clear_recent_btn = Gtk.Button(label="נקה")
+        self.clear_recent_btn = Gtk.Button()
+        clr_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        clr_box.pack_start(make_lucide_image("trash", 12, "#647082"), False, False, 0)
+        clr_box.pack_start(Gtk.Label(label=self.tr("clear_recent")), False, False, 0)
+        self.clear_recent_btn.add(clr_box)
         self.clear_recent_btn.get_style_context().add_class("subtle-link-btn")
         self.clear_recent_btn.connect("clicked", self.on_clear_recent)
         self.recent_strip.pack_end(self.clear_recent_btn, False, False, 0)
 
-        main_vbox.pack_start(self.recent_strip, False, False, 0)
+        self.main_vbox.pack_start(self.recent_strip, False, False, 0)
 
-        # === Main Content Stack (Welcome / Results Tree / Empty State) ===
+        # === Main Content Stack ===
         self.content_stack = Gtk.Stack()
         self.content_stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
         self.content_stack.set_transition_duration(90)
 
-        # Page 1: Dense Everything Results Table
         # Columns:
-        # 0: icon_name (str)
+        # 0: icon_pixbuf (GdkPixbuf.Pixbuf)
         # 1: name_markup (str)
-        # 2: name_raw (str, for sorting)
+        # 2: name_raw (str)
         # 3: type_markup (str)
         # 4: type_sort (str)
         # 5: display_path (str)
         # 6: size_str (str)
-        # 7: size_bytes (int64, for sorting)
+        # 7: size_bytes (int64)
         # 8: mtime_str (str)
-        # 9: mtime_raw (float, for sorting)
+        # 9: mtime_raw (float)
         # 10: full_path (str)
         # 11: is_dir (bool)
         self.store = Gtk.ListStore(
-            str, str, str, str, str, str, str, int, str, float, str, bool
+            GdkPixbuf.Pixbuf, str, str, str, str, str, str, int, str, float, str, bool
         )
 
         scrolled = Gtk.ScrolledWindow()
@@ -1105,7 +1565,7 @@ class EverythingWindow(Gtk.ApplicationWindow):
         self.treeview.connect("key-press-event", self.on_tree_key_press)
 
         # Column 1: Icon + Highlighted Name
-        col_name = Gtk.TreeViewColumn("שם")
+        col_name = Gtk.TreeViewColumn(self.tr("col_name"))
         col_name.set_sizing(Gtk.TreeViewColumnSizing.FIXED)
         col_name.set_fixed_width(310)
         col_name.set_resizable(True)
@@ -1114,7 +1574,7 @@ class EverythingWindow(Gtk.ApplicationWindow):
         cell_icon = Gtk.CellRendererPixbuf()
         cell_icon.set_padding(6, 3)
         col_name.pack_start(cell_icon, False)
-        col_name.add_attribute(cell_icon, "icon-name", 0)
+        col_name.add_attribute(cell_icon, "pixbuf", 0)
 
         cell_name = Gtk.CellRendererText()
         cell_name.set_property("ellipsize", Pango.EllipsizeMode.END)
@@ -1124,7 +1584,7 @@ class EverythingWindow(Gtk.ApplicationWindow):
         self.treeview.append_column(col_name)
 
         # Column 2: File/Folder Type Badge
-        col_type = Gtk.TreeViewColumn("סוג")
+        col_type = Gtk.TreeViewColumn(self.tr("col_type"))
         col_type.set_sizing(Gtk.TreeViewColumnSizing.FIXED)
         col_type.set_fixed_width(88)
         col_type.set_resizable(True)
@@ -1139,7 +1599,7 @@ class EverythingWindow(Gtk.ApplicationWindow):
         self.treeview.append_column(col_type)
 
         # Column 3: Parent Directory Path
-        col_path = Gtk.TreeViewColumn("נתיב (תיקיית מקור)")
+        col_path = Gtk.TreeViewColumn(self.tr("col_path"))
         col_path.set_sizing(Gtk.TreeViewColumnSizing.FIXED)
         col_path.set_fixed_width(450)
         col_path.set_resizable(True)
@@ -1155,8 +1615,8 @@ class EverythingWindow(Gtk.ApplicationWindow):
         col_path.add_attribute(cell_path, "text", 5)
         self.treeview.append_column(col_path)
 
-        # Column 4: Size (Monospace Tabular)
-        col_size = Gtk.TreeViewColumn("גודל")
+        # Column 4: Size
+        col_size = Gtk.TreeViewColumn(self.tr("col_size"))
         col_size.set_sizing(Gtk.TreeViewColumnSizing.FIXED)
         col_size.set_fixed_width(96)
         col_size.set_resizable(True)
@@ -1172,9 +1632,9 @@ class EverythingWindow(Gtk.ApplicationWindow):
         self.treeview.append_column(col_size)
 
         # Column 5: Modified Date
-        col_date = Gtk.TreeViewColumn("שונה")
+        col_date = Gtk.TreeViewColumn(self.tr("col_modified"))
         col_date.set_sizing(Gtk.TreeViewColumnSizing.FIXED)
-        col_date.set_fixed_width(120)
+        col_date.set_fixed_width(126)
         col_date.set_resizable(True)
         col_date.set_sort_column_id(9)
 
@@ -1189,42 +1649,38 @@ class EverythingWindow(Gtk.ApplicationWindow):
 
         scrolled.add(self.treeview)
         self.content_stack.add_named(scrolled, "results")
-
-        # Page 2: Polished Welcome State
         self.content_stack.add_named(self.build_welcome_page(), "welcome")
-
-        # Page 3: Polished No-Results State
         self.content_stack.add_named(self.build_empty_page(), "empty")
+        self.main_vbox.pack_start(self.content_stack, True, True, 0)
 
-        self.content_stack.set_visible_child_name("welcome")
-        main_vbox.pack_start(self.content_stack, True, True, 0)
-
-        # === Right-Click Context Menu ===
+        # === Context Menu ===
         self.build_context_menu()
 
-        # === Raycast-style Footer Bar ===
+        # === Footer Status & Action Bar ===
         footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         footer.get_style_context().add_class("footer-bar")
 
-        self.status_dot = Gtk.Label(label="●")
-        self.status_dot.get_style_context().add_class("status-dot-ok")
-        self.status_dot.set_valign(Gtk.Align.CENTER)
-        footer.pack_start(self.status_dot, False, False, 0)
+        self.status_dot_img = make_lucide_image(
+            "dot", 10, "#FB923C" if self.is_indexing else "#34D399"
+        )
+        self.status_dot_img.set_valign(Gtk.Align.CENTER)
+        footer.pack_start(self.status_dot_img, False, False, 0)
 
-        self.status_label = Gtk.Label(label="מוכן לחיפוש מיידי בכל הכוננים")
+        self.status_label = Gtk.Label(
+            label=self.tr("status_indexing") if self.is_indexing else self.tr("status_ready")
+        )
         self.status_label.get_style_context().add_class("footer-status")
         self.status_label.set_halign(Gtk.Align.START)
         self.status_label.set_valign(Gtk.Align.CENTER)
         footer.pack_start(self.status_label, True, True, 0)
 
-        # Subtle keyboard legend
         hints_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         hints_box.set_valign(Gtk.Align.CENTER)
         for key_txt, desc_txt in [
-            ("Enter", "פתח"),
-            ("Ctrl+Enter", "תיקיית מקור"),
-            ("קליק ימני", "תפריט"),
-            ("Alt+1..9", "סינון"),
+            ("Enter", self.tr("hint_open")),
+            ("Ctrl+Enter", self.tr("hint_folder")),
+            (self.tr("hint_right_click"), self.tr("hint_menu")),
+            ("Alt+1..9", self.tr("hint_filter")),
         ]:
             k = Gtk.Label(label=key_txt)
             k.get_style_context().add_class("kbd-chip")
@@ -1236,11 +1692,53 @@ class EverythingWindow(Gtk.ApplicationWindow):
             hints_box.pack_start(d, False, False, 4)
 
         footer.pack_end(hints_box, False, False, 0)
-        main_vbox.pack_start(footer, False, False, 0)
+        self.main_vbox.pack_start(footer, False, False, 0)
 
         self.show_all()
-        self.content_stack.set_visible_child_name("welcome")
+        self.update_filter_indicators()
+
+        if restore_query:
+            self.search_entry.set_text(restore_query)
+            self.search_entry.set_position(-1)
+            self.search_placeholder.hide()
+            self.clear_search_btn.show()
+            self.kbd_hint_lbl.hide()
+        else:
+            self.content_stack.set_visible_child_name("welcome")
+
         self.search_entry.grab_focus()
+
+    def build_lang_popover(self) -> Gtk.Popover:
+        pop = Gtk.Popover()
+        pop.get_style_context().add_class("modern-popover")
+
+        vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        vbox.set_size_request(165, -1)
+
+        heading = Gtk.Label(label=self.tr("lang_heading"))
+        heading.get_style_context().add_class("popover-heading")
+        heading.set_halign(Gtk.Align.START)
+        vbox.pack_start(heading, False, False, 0)
+
+        for code in ("en", "he"):
+            btn = Gtk.Button()
+            btn.get_style_context().add_class("popover-item")
+            if code == self.lang:
+                btn.get_style_context().add_class("selected-item")
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=9)
+            row.pack_start(make_flag_image(code, 20, 14), False, False, 0)
+            lbl = Gtk.Label(label=TRANSLATIONS[code]["lang_name"])
+            lbl.set_halign(Gtk.Align.START)
+            row.pack_start(lbl, True, True, 0)
+            if code == self.lang:
+                row.pack_end(make_lucide_image("check", 14, "#FDBA74"), False, False, 0)
+            btn.add(row)
+            btn.connect("clicked", lambda _b, c=code: self.switch_language(c))
+            vbox.pack_start(btn, False, False, 0)
+
+        pop.add(vbox)
+        vbox.show_all()
+        return pop
 
     def build_welcome_page(self) -> Gtk.Widget:
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
@@ -1250,7 +1748,7 @@ class EverythingWindow(Gtk.ApplicationWindow):
 
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
         card.get_style_context().add_class("welcome-card")
-        card.set_size_request(560, -1)
+        card.set_size_request(580, -1)
 
         head_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         head_box.set_halign(Gtk.Align.CENTER)
@@ -1263,10 +1761,10 @@ class EverythingWindow(Gtk.ApplicationWindow):
                 pass
 
         title_v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        t1 = Gtk.Label(label="חיפוש מיידי בכל הקבצים והתיקיות במחשב")
+        t1 = Gtk.Label(label=self.tr("welcome_title"))
         t1.get_style_context().add_class("welcome-title")
         t1.set_halign(Gtk.Align.START)
-        t2 = Gtk.Label(label="התחל להקליד למעלה, או בחר מסנן סוג קובץ / תיקייה להצגה מיידית")
+        t2 = Gtk.Label(label=self.tr("welcome_sub"))
         t2.get_style_context().add_class("welcome-sub")
         t2.set_halign(Gtk.Align.START)
         title_v.pack_start(t1, False, False, 0)
@@ -1274,17 +1772,16 @@ class EverythingWindow(Gtk.ApplicationWindow):
         head_box.pack_start(title_v, False, False, 0)
         card.pack_start(head_box, False, False, 0)
 
-        # Quick power-syntax tips grid
         tips_grid = Gtk.Grid()
         tips_grid.set_column_spacing(10)
         tips_grid.set_row_spacing(8)
         tips_grid.set_column_homogeneous(True)
 
         tips = [
-            ("*.pdf", "כל קבצי ה-PDF במחשב"),
-            ("folder: backup", "תיקיות בלבד עם המילה backup"),
-            ("ext:mp4 2026", "סינון מהיר לפי סיומת ומילה"),
-            ("Alt+2 / Alt+4", "מעבר מיידי לתיקיות או מסמכים"),
+            ("*.pdf", self.tr("tip_pdf")),
+            ("folder: backup", self.tr("tip_folder")),
+            ("ext:mp4 2026", self.tr("tip_ext")),
+            ("Alt+2 / Alt+4", self.tr("tip_alt")),
         ]
         for idx, (code_txt, desc_txt) in enumerate(tips):
             pill = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -1308,15 +1805,17 @@ class EverythingWindow(Gtk.ApplicationWindow):
         outer.set_valign(Gtk.Align.CENTER)
         outer.set_halign(Gtk.Align.CENTER)
 
-        self.empty_title_lbl = Gtk.Label(label="לא נמצאו קבצים או תיקיות תואמים")
+        outer.pack_start(make_lucide_image("search", 32, "#475569"), False, False, 0)
+
+        self.empty_title_lbl = Gtk.Label(label=self.tr("empty_title"))
         self.empty_title_lbl.get_style_context().add_class("welcome-title")
         outer.pack_start(self.empty_title_lbl, False, False, 0)
 
-        self.empty_sub_lbl = Gtk.Label(label="נסה לשנות מילות חיפוש או לנקות מסננים פעילים")
+        self.empty_sub_lbl = Gtk.Label(label=self.tr("empty_sub"))
         self.empty_sub_lbl.get_style_context().add_class("welcome-sub")
         outer.pack_start(self.empty_sub_lbl, False, False, 0)
 
-        reset_btn = Gtk.Button(label="אפס את כל המסננים")
+        reset_btn = Gtk.Button(label=self.tr("empty_reset_btn"))
         reset_btn.get_style_context().add_class("header-tool-btn")
         reset_btn.set_halign(Gtk.Align.CENTER)
         reset_btn.connect("clicked", lambda _b: self.reset_all_filters())
@@ -1328,9 +1827,9 @@ class EverythingWindow(Gtk.ApplicationWindow):
         pop.get_style_context().add_class("modern-popover")
 
         vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
-        vbox.set_size_request(250, -1)
+        vbox.set_size_request(255, -1)
 
-        heading = Gtk.Label(label="סנן לפי כונן או תיקייה")
+        heading = Gtk.Label(label=self.tr("scope_heading"))
         heading.get_style_context().add_class("popover-heading")
         heading.set_halign(Gtk.Align.START)
         vbox.pack_start(heading, False, False, 0)
@@ -1340,9 +1839,14 @@ class EverythingWindow(Gtk.ApplicationWindow):
 
         vbox.pack_start(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), False, False, 4)
 
-        custom_btn = Gtk.Button(label="📂  בחר תיקייה מותאמת אישית...")
+        custom_btn = Gtk.Button()
         custom_btn.get_style_context().add_class("popover-item")
-        custom_btn.set_alignment(0.0, 0.5) if hasattr(custom_btn, "set_alignment") else None
+        cbox = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        cbox.pack_start(make_lucide_image("folder-open", 14, "#FBBF24"), False, False, 0)
+        clbl = Gtk.Label(label=self.tr("choose_custom_folder"))
+        clbl.set_halign(Gtk.Align.START)
+        cbox.pack_start(clbl, True, True, 0)
+        custom_btn.add(cbox)
         custom_btn.connect("clicked", self.on_choose_custom_scope)
         vbox.pack_start(custom_btn, False, False, 0)
 
@@ -1355,15 +1859,20 @@ class EverythingWindow(Gtk.ApplicationWindow):
         for child in self.scope_list_box.get_children():
             self.scope_list_box.remove(child)
 
-        for label, path_str, emoji in discover_scopes():
+        for label, path_str, icon_name in discover_scopes(self.lang):
             btn = Gtk.Button()
             btn.get_style_context().add_class("popover-item")
-            if path_str == self.active_scope_path:
+            is_sel = (path_str == self.active_scope_path)
+            if is_sel:
                 btn.get_style_context().add_class("selected-item")
             row_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-            lbl = Gtk.Label(label=f"{emoji}  {label}")
+            color = "#FDBA74" if is_sel else "#94A3B8"
+            row_box.pack_start(make_lucide_image(icon_name, 14, color), False, False, 0)
+            lbl = Gtk.Label(label=label)
             lbl.set_halign(Gtk.Align.START)
             row_box.pack_start(lbl, True, True, 0)
+            if is_sel:
+                row_box.pack_end(make_lucide_image("check", 13, "#FDBA74"), False, False, 0)
             btn.add(row_box)
             btn.connect("clicked", self.on_scope_selected, label, path_str)
             self.scope_list_box.pack_start(btn, False, False, 0)
@@ -1375,9 +1884,9 @@ class EverythingWindow(Gtk.ApplicationWindow):
         pop.get_style_context().add_class("modern-popover")
 
         vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        vbox.set_size_request(270, -1)
+        vbox.set_size_request(275, -1)
 
-        heading = Gtk.Label(label="סנן לפי סיומת מדויקת")
+        heading = Gtk.Label(label=self.tr("ext_heading"))
         heading.get_style_context().add_class("popover-heading")
         heading.set_halign(Gtk.Align.START)
         vbox.pack_start(heading, False, False, 0)
@@ -1385,11 +1894,12 @@ class EverythingWindow(Gtk.ApplicationWindow):
         entry_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         self.ext_custom_entry = Gtk.Entry()
         self.ext_custom_entry.get_style_context().add_class("popover-entry")
-        self.ext_custom_entry.set_placeholder_text("למשל: pdf, mkv, srt...")
+        self.ext_custom_entry.set_placeholder_text(self.tr("ext_placeholder"))
+        self.ext_custom_entry.set_text(self.active_ext)
         self.ext_custom_entry.connect("activate", self.on_custom_ext_apply)
         entry_row.pack_start(self.ext_custom_entry, True, True, 0)
 
-        apply_btn = Gtk.Button(label="החל")
+        apply_btn = Gtk.Button(label=self.tr("ext_apply"))
         apply_btn.get_style_context().add_class("header-tool-btn")
         apply_btn.connect("clicked", self.on_custom_ext_apply)
         entry_row.pack_end(apply_btn, False, False, 0)
@@ -1408,7 +1918,7 @@ class EverythingWindow(Gtk.ApplicationWindow):
 
         vbox.pack_start(grid, False, False, 2)
 
-        clear_ext_btn = Gtk.Button(label="נקה סיומת (הצג הכל)")
+        clear_ext_btn = Gtk.Button(label=self.tr("ext_clear"))
         clear_ext_btn.get_style_context().add_class("popover-item")
         clear_ext_btn.connect("clicked", lambda _b: self.set_active_ext(""))
         vbox.pack_start(clear_ext_btn, False, False, 0)
@@ -1421,35 +1931,35 @@ class EverythingWindow(Gtk.ApplicationWindow):
         self.context_menu = Gtk.Menu()
         self.context_menu.get_style_context().add_class("modern-menu")
 
-        item_open_folder = Gtk.MenuItem(label="📂  פתח תיקיית מקור (והדגש קובץ)")
+        item_open_folder = make_icon_menu_item("folder-open", self.tr("ctx_open_folder"), "#FBBF24")
         item_open_folder.connect("activate", lambda _i: self.open_selected_source_folder())
         self.context_menu.append(item_open_folder)
 
-        item_open_file = Gtk.MenuItem(label="📄  פתח קובץ / תיקייה")
+        item_open_file = make_icon_menu_item("external-link", self.tr("ctx_open_file"), "#CBD5E1")
         item_open_file.connect("activate", lambda _i: self.open_selected_file())
         self.context_menu.append(item_open_file)
 
-        item_open_term = Gtk.MenuItem(label="💻  פתח בטרמינל כאן")
+        item_open_term = make_icon_menu_item("terminal", self.tr("ctx_open_term"), "#4ADE80")
         item_open_term.connect("activate", lambda _i: self.open_selected_in_terminal())
         self.context_menu.append(item_open_term)
 
         self.context_menu.append(Gtk.SeparatorMenuItem())
 
-        self.item_scope_here = Gtk.MenuItem(label="🔍  סנן חיפוש בתוך תיקייה זו")
+        self.item_scope_here = make_icon_menu_item("filter", self.tr("ctx_scope_here"), "#FB923C")
         self.item_scope_here.connect("activate", lambda _i: self.scope_to_selected_folder())
         self.context_menu.append(self.item_scope_here)
 
-        self.item_filter_ext = Gtk.MenuItem(label="🏷️  סנן לפי סוג קובץ זה")
+        self.item_filter_ext = make_icon_menu_item("tag", self.tr("ctx_filter_ext", ext=""), "#38BDF8")
         self.item_filter_ext.connect("activate", lambda _i: self.filter_by_selected_ext())
         self.context_menu.append(self.item_filter_ext)
 
         self.context_menu.append(Gtk.SeparatorMenuItem())
 
-        item_copy_path = Gtk.MenuItem(label="📋  העתק נתיב מלא")
+        item_copy_path = make_icon_menu_item("copy", self.tr("ctx_copy_path"), "#94A3B8")
         item_copy_path.connect("activate", lambda _i: self.copy_selected_text(full=True))
         self.context_menu.append(item_copy_path)
 
-        item_copy_name = Gtk.MenuItem(label="📝  העתק שם קובץ")
+        item_copy_name = make_icon_menu_item("file-text", self.tr("ctx_copy_name"), "#94A3B8")
         item_copy_name.connect("activate", lambda _i: self.copy_selected_text(full=False))
         self.context_menu.append(item_copy_name)
 
@@ -1459,10 +1969,12 @@ class EverythingWindow(Gtk.ApplicationWindow):
 
     def _on_search_focus_in(self, _w, _e):
         self.search_shell.get_style_context().add_class("focused")
+        self.search_icon_img.set_from_pixbuf(get_lucide_pixbuf("search", 16, "#FB923C"))
         return False
 
     def _on_search_focus_out(self, _w, _e):
         self.search_shell.get_style_context().remove_class("focused")
+        self.search_icon_img.set_from_pixbuf(get_lucide_pixbuf("search", 16, "#6E7889"))
         return False
 
     def _on_clear_search_clicked(self, _btn):
@@ -1478,36 +1990,32 @@ class EverythingWindow(Gtk.ApplicationWindow):
         )
 
     def update_filter_indicators(self):
-        # Reset button visibility
         if self.has_active_filters():
             self.reset_filters_btn.show()
         else:
             self.reset_filters_btn.hide()
 
-        # Scope button appearance
         if self.active_scope_path:
-            short = self.active_scope_label
+            short = self.active_scope_label or os.path.basename(self.active_scope_path) or self.active_scope_path
             if len(short) > 22:
-                short = short[:20] + "…"
-            self.scope_btn_label.set_text(f"📁  {short}  ▾")
+                short = short[:20] + "..."
+            self.scope_btn_label.set_text(short)
             self.scope_btn.get_style_context().add_class("scope-active")
         else:
-            self.scope_btn_label.set_text("📁  כל הכוננים  ▾")
+            self.scope_btn_label.set_text(self.tr("all_drives"))
             self.scope_btn.get_style_context().remove_class("scope-active")
 
-        # Extension button appearance
         if self.active_ext:
-            self.ext_btn_label.set_text(f".{self.active_ext}  ▾")
+            self.ext_btn_label.set_text(f".{self.active_ext}")
             self.ext_btn.get_style_context().add_class("active-pill")
         else:
-            self.ext_btn_label.set_text("סיומת: הכל ▾")
+            self.ext_btn_label.set_text(self.tr("ext_all"))
             self.ext_btn.get_style_context().remove_class("active-pill")
 
     def on_category_toggled(self, btn: Gtk.RadioButton, cat_key: str):
         if not btn.get_active():
             return
         self.active_category = cat_key
-        # If user switches to "folders", clear exact file extension so it doesn't conflict
         if cat_key == "folders" and self.active_ext:
             self.active_ext = ""
         self.update_filter_indicators()
@@ -1528,7 +2036,7 @@ class EverythingWindow(Gtk.ApplicationWindow):
 
     def on_scope_selected(self, _btn, label: str, path_str: str):
         self.active_scope_path = path_str
-        self.active_scope_label = label if path_str else "כל הכוננים"
+        self.active_scope_label = label if path_str else ""
         self.scope_popover.popdown()
         self.populate_scope_items()
         self.update_filter_indicators()
@@ -1537,13 +2045,13 @@ class EverythingWindow(Gtk.ApplicationWindow):
     def on_choose_custom_scope(self, _btn):
         self.scope_popover.popdown()
         dialog = Gtk.FileChooserDialog(
-            title="בחר תיקייה לסינון חיפוש",
+            title=self.tr("choose_folder_title"),
             parent=self,
             action=Gtk.FileChooserAction.SELECT_FOLDER,
         )
         dialog.add_buttons(
             Gtk.STOCK_CANCEL, Gtk.ResponseType.CANCEL,
-            "בחר תיקייה", Gtk.ResponseType.OK,
+            self.tr("choose_folder_ok"), Gtk.ResponseType.OK,
         )
         if self.active_scope_path and os.path.isdir(self.active_scope_path):
             dialog.set_current_folder(self.active_scope_path)
@@ -1569,7 +2077,7 @@ class EverythingWindow(Gtk.ApplicationWindow):
     def reset_all_filters(self):
         self.active_ext = ""
         self.active_scope_path = ""
-        self.active_scope_label = "כל הכוננים"
+        self.active_scope_label = ""
         self.hide_hidden = False
         self.hidden_toggle.set_active(False)
         self.ext_custom_entry.set_text("")
@@ -1589,7 +2097,7 @@ class EverythingWindow(Gtk.ApplicationWindow):
             self.store.clear()
             self.latency_badge.hide()
             self.content_stack.set_visible_child_name("welcome")
-            self.status_label.set_text("מוכן לחיפוש מיידי בכל הכוננים")
+            self.status_label.set_text(self.tr("status_ready"))
 
     # -------------------- Recent Searches --------------------
 
@@ -1660,13 +2168,6 @@ class EverythingWindow(Gtk.ApplicationWindow):
     # -------------------- Search Engine (plocate + Smart Filters) --------------------
 
     def parse_query_operators(self, query: str):
-        """
-        Parses inline Everything-style operators:
-          ext:pdf   -> extra extension filter
-          folder:   -> folders only
-          file:     -> files only
-        Returns (search_tokens, inline_cat, inline_ext).
-        """
         tokens = []
         inline_cat = None
         inline_ext = ""
@@ -1722,7 +2223,7 @@ class EverythingWindow(Gtk.ApplicationWindow):
             self.store.clear()
             self.latency_badge.hide()
             self.content_stack.set_visible_child_name("welcome")
-            self.status_label.set_text("מוכן לחיפוש מיידי בכל הכוננים")
+            self.status_label.set_text(self.tr("status_ready"))
             return
 
         self.search_timer_id = GLib.timeout_add(45, self._run_debounced_search, query)
@@ -1776,13 +2277,13 @@ class EverythingWindow(Gtk.ApplicationWindow):
         eff_ext = inline_ext or self.active_ext
         eff_scope = self.active_scope_path
         eff_hide_hidden = self.hide_hidden
+        lang_snapshot = self.lang
 
-        # If user explicitly searches for a dotfile (e.g. ".bashrc"), don't hide dotfiles
         if any(t.startswith(".") for t in tokens):
             eff_hide_hidden = False
 
-        # Build blazing-fast plocate command
-        cmd = ["/usr/bin/plocate", "-i", "-N"]
+        plocate_bin = shutil.which("plocate") or "/usr/bin/plocate"
+        cmd = [plocate_bin, "-i", "-N"]
         if DB_PATH.exists() and DB_PATH.stat().st_size > 0:
             cmd.extend(["-d", str(DB_PATH)])
 
@@ -1799,14 +2300,11 @@ class EverythingWindow(Gtk.ApplicationWindow):
             else:
                 patterns.insert(0, f"{scope_clean}/*")
         elif not patterns and not eff_ext and cat_exts:
-            # Empty search + category filter across all drives:
-            # Prioritize non-hidden user files (Home + external drives in /media, /mnt)
             ext_rx = "|".join(re.escape(e) for e in sorted(cat_exts))
             use_regex = True
             home_esc = re.escape(HOME_STR)
             patterns = [f"^({home_esc}/[^.]|/media|/mnt|/run/media).*\\.({ext_rx})$"]
         elif not patterns and eff_ext and not eff_scope:
-            # Empty search + exact extension across all drives: prioritize non-hidden user files & drives
             home_esc = re.escape(HOME_STR)
             use_regex = True
             patterns = [f"^({home_esc}/[^.]|/media|/mnt|/run/media).*\\.{re.escape(eff_ext)}$"]
@@ -1814,7 +2312,6 @@ class EverythingWindow(Gtk.ApplicationWindow):
         if eff_ext and not use_regex:
             patterns.append(f"*.{eff_ext}")
 
-        # Determine fetch limit: fetch more candidates when post-filtering folders/categories/hidden
         if eff_cat == "folders":
             fetch_limit = 8000
         elif cat_exts and not use_regex:
@@ -1831,7 +2328,6 @@ class EverythingWindow(Gtk.ApplicationWindow):
             cmd.append("--regex")
 
         if not patterns:
-            # e.g. empty search + "folders" or "files" + all drives -> prefer user's home first
             patterns = [f"{HOME_STR}/*"]
 
         cmd.extend(patterns)
@@ -1856,7 +2352,6 @@ class EverythingWindow(Gtk.ApplicationWindow):
 
             raw_lines = [line for line in stdout.splitlines() if line.strip()]
 
-            # Pre-filter by extension/category/hidden/scope cheaply using string ops first
             filtered_paths = []
             scope_prefix = (eff_scope.rstrip("/") + "/") if eff_scope else ""
 
@@ -1864,15 +2359,13 @@ class EverythingWindow(Gtk.ApplicationWindow):
                 if scope_prefix and not (p.startswith(scope_prefix) or p == eff_scope.rstrip("/")):
                     continue
                 if eff_hide_hidden:
-                    # Check if any path component inside home/root starts with '.'
                     rel = p[len(HOME_STR) + 1:] if p.startswith(HOME_STR + "/") else p.lstrip("/")
                     if any(part.startswith(".") for part in rel.split("/")):
                         continue
 
                 base_low = os.path.basename(p).lower()
-                if eff_ext:
-                    if not base_low.endswith("." + eff_ext):
-                        continue
+                if eff_ext and not base_low.endswith("." + eff_ext):
+                    continue
 
                 if cat_exts is not None:
                     ext = base_low.rsplit(".", 1)[-1] if "." in base_low else ""
@@ -1881,7 +2374,6 @@ class EverythingWindow(Gtk.ApplicationWindow):
 
                 filtered_paths.append(p)
 
-            # Relevance ranking: basename prefix > basename substring > user home > rest
             first_token = tokens[0].lower().replace("*", "") if tokens else ""
 
             def rank_key(path_str: str):
@@ -1903,8 +2395,7 @@ class EverythingWindow(Gtk.ApplicationWindow):
 
             filtered_paths.sort(key=rank_key)
 
-            # Stat & final folder/file filtering
-            rows = []
+            raw_rows = []
             total_matched = 0
             for p in filtered_paths:
                 is_dir = False
@@ -1917,7 +2408,6 @@ class EverythingWindow(Gtk.ApplicationWindow):
                         size_bytes = st.st_size
                     mtime_raw = st.st_mtime
                 except OSError:
-                    # Skip vanished files if filtering folders/files strictly
                     if eff_cat in ("folders", "files"):
                         continue
 
@@ -1929,38 +2419,33 @@ class EverythingWindow(Gtk.ApplicationWindow):
                     continue
 
                 total_matched += 1
-                if len(rows) >= MAX_RESULTS:
+                if len(raw_rows) >= MAX_RESULTS:
                     continue
 
                 name = os.path.basename(p) or p
                 parent = os.path.dirname(p) or "/"
                 display_parent = "\u200e" + shorten_home(parent)
-                icon_name, type_markup, type_sort = classify_file_visuals(name, is_dir)
                 name_markup = highlight_name_markup(name, tokens)
-                size_str = "—" if is_dir else format_size(size_bytes)
-                mtime_str = format_mtime(mtime_raw)
+                size_str = "-" if is_dir else format_size(size_bytes)
+                mtime_str = format_mtime(mtime_raw, lang_snapshot)
 
-                rows.append((
-                    icon_name,
+                raw_rows.append((
+                    name,
+                    is_dir,
                     name_markup,
-                    name.lower(),
-                    type_markup,
-                    type_sort,
                     display_parent,
                     size_str,
                     size_bytes,
                     mtime_str,
                     mtime_raw,
                     p,
-                    is_dir,
                 ))
 
             elapsed_ms = (time.perf_counter() - t0) * 1000.0
             GLib.idle_add(
                 self.update_results_ui,
                 seq,
-                query,
-                rows,
+                raw_rows,
                 total_matched,
                 elapsed_ms,
                 eff_cat,
@@ -1972,8 +2457,7 @@ class EverythingWindow(Gtk.ApplicationWindow):
     def update_results_ui(
         self,
         seq: int,
-        query: str,
-        rows: list,
+        raw_rows: list,
         total_matched: int,
         elapsed_ms: float,
         eff_cat: str,
@@ -1984,36 +2468,59 @@ class EverythingWindow(Gtk.ApplicationWindow):
 
         self.treeview.set_model(None)
         self.store.clear()
-        for row in rows:
-            self.store.append(row)
+        for (
+            name,
+            is_dir,
+            name_markup,
+            display_parent,
+            size_str,
+            size_bytes,
+            mtime_str,
+            mtime_raw,
+            full_path,
+        ) in raw_rows:
+            icon_pb, type_markup, type_sort = classify_file_visuals(name, is_dir, self.lang)
+            self.store.append((
+                icon_pb,
+                name_markup,
+                name.lower(),
+                type_markup,
+                type_sort,
+                display_parent,
+                size_str,
+                size_bytes,
+                mtime_str,
+                mtime_raw,
+                full_path,
+                is_dir,
+            ))
         self.treeview.set_model(self.store)
 
         self.latency_badge.set_text(f"{elapsed_ms:.1f}ms")
         self.latency_badge.show()
 
-        if not rows:
+        if not raw_rows:
             self.content_stack.set_visible_child_name("empty")
-            self.status_label.set_text(f"0 תוצאות • {elapsed_ms:.1f}ms")
+            self.status_label.set_text(self.tr("status_zero", ms=elapsed_ms))
             return False
 
         self.content_stack.set_visible_child_name("results")
 
-        # Build concise filter summary
         parts = []
         if eff_cat != "all":
-            parts.append(CATEGORY_LABELS.get(eff_cat, eff_cat))
+            parts.append(self.tr(CATEGORY_TKEY[eff_cat]))
         if eff_ext:
             parts.append(f".{eff_ext}")
         if self.active_scope_path:
-            parts.append(f"ב-{self.active_scope_label}")
-        filter_txt = f" ({' · '.join(parts)})" if parts else ""
+            scope_lbl = self.active_scope_label or os.path.basename(self.active_scope_path)
+            parts.append(self.tr("status_in_scope", scope=scope_lbl))
+        flt = f" ({' / '.join(parts)})" if parts else ""
 
-        count_txt = (
-            f"{len(rows)} מתוך {total_matched}+ תוצאות"
-            if total_matched > len(rows)
-            else f"{len(rows)} תוצאות"
-        )
-        self.status_label.set_text(f"{count_txt}{filter_txt} • {elapsed_ms:.1f}ms")
+        if total_matched > len(raw_rows):
+            msg = self.tr("status_count_more", shown=len(raw_rows), total=total_matched, flt=flt, ms=elapsed_ms)
+        else:
+            msg = self.tr("status_count", shown=len(raw_rows), flt=flt, ms=elapsed_ms)
+        self.status_label.set_text(msg)
         return False
 
     # -------------------- Navigation & Actions --------------------
@@ -2055,18 +2562,15 @@ class EverythingWindow(Gtk.ApplicationWindow):
                 self.search_entry.grab_focus()
             return True
 
-        # Ctrl+F / Ctrl+L focuses search
         if state == Gdk.ModifierType.CONTROL_MASK and keyval in (Gdk.KEY_f, Gdk.KEY_l):
             self.search_entry.grab_focus()
             self.search_entry.select_region(0, -1)
             return True
 
-        # Ctrl+Enter opens source folder
         if state == Gdk.ModifierType.CONTROL_MASK and keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
             self.open_selected_source_folder()
             return True
 
-        # Alt+1 .. Alt+9 switches category pills instantly
         if state == Gdk.ModifierType.MOD1_MASK:
             num_keys = [
                 Gdk.KEY_1, Gdk.KEY_2, Gdk.KEY_3, Gdk.KEY_4, Gdk.KEY_5,
@@ -2082,7 +2586,6 @@ class EverythingWindow(Gtk.ApplicationWindow):
         return False
 
     def get_selected_row_info(self):
-        """Returns (full_path, is_dir) or ('', False)."""
         selection = self.treeview.get_selection()
         if not selection:
             return "", False
@@ -2099,14 +2602,17 @@ class EverythingWindow(Gtk.ApplicationWindow):
                 treeview.grab_focus()
                 treeview.set_cursor(path, col, False)
                 full_path, is_dir = self.get_selected_row_info()
-                self.context_path = full_path
 
-                # Dynamically update extension filter menu item
                 base = os.path.basename(full_path)
                 if not is_dir and "." in base and not base.startswith("."):
                     ext = base.rsplit(".", 1)[-1].lower()
-                    self.item_filter_ext.set_label(f"🏷️  סנן לפי סיומת (.{ext})")
-                    self.item_filter_ext.show()
+                    if VALID_EXT_RE.match(ext):
+                        self.item_filter_ext._label_widget.set_text(
+                            self.tr("ctx_filter_ext", ext=ext)
+                        )
+                        self.item_filter_ext.show()
+                    else:
+                        self.item_filter_ext.hide()
                 else:
                     self.item_filter_ext.hide()
 
@@ -2126,9 +2632,9 @@ class EverythingWindow(Gtk.ApplicationWindow):
             self.add_recent_search(q)
         try:
             subprocess.Popen(["xdg-open", full_path], start_new_session=True)
-            self.status_label.set_text(f"נפתח: {shorten_home(full_path)}")
+            self.status_label.set_text(self.tr("status_opened", path=shorten_home(full_path)))
         except Exception as e:
-            self.status_label.set_text(f"שגיאה בפתיחה: {e}")
+            self.status_label.set_text(self.tr("status_err_open", err=e))
 
     def open_selected_source_folder(self):
         full_path, _is_dir = self.get_selected_row_info()
@@ -2154,7 +2660,7 @@ class EverythingWindow(Gtk.ApplicationWindow):
                 1500,
                 None,
             )
-            self.status_label.set_text(f"נפתחה תיקיית המקור: {shorten_home(parent_dir)}")
+            self.status_label.set_text(self.tr("status_opened_folder", path=shorten_home(parent_dir)))
             return
         except Exception:
             pass
@@ -2168,16 +2674,18 @@ class EverythingWindow(Gtk.ApplicationWindow):
                     subprocess.Popen(
                         ["explorer.exe", f"/select,{win_path}"], start_new_session=True
                     )
-                    self.status_label.set_text(f"נפתחה תיקיית המקור: {shorten_home(parent_dir)}")
+                    self.status_label.set_text(
+                        self.tr("status_opened_folder", path=shorten_home(parent_dir))
+                    )
                     return
             except Exception:
                 pass
 
         try:
             subprocess.Popen(["xdg-open", parent_dir], start_new_session=True)
-            self.status_label.set_text(f"נפתחה תיקיית המקור: {shorten_home(parent_dir)}")
+            self.status_label.set_text(self.tr("status_opened_folder", path=shorten_home(parent_dir)))
         except Exception as e:
-            self.status_label.set_text(f"שגיאה בפתיחת תיקיית המקור: {e}")
+            self.status_label.set_text(self.tr("status_err_folder", err=e))
 
     def open_selected_in_terminal(self):
         full_path, is_dir = self.get_selected_row_info()
@@ -2191,7 +2699,7 @@ class EverythingWindow(Gtk.ApplicationWindow):
                         subprocess.Popen([term, f"--working-directory={target_dir}"], start_new_session=True)
                     else:
                         subprocess.Popen([term], cwd=target_dir, start_new_session=True)
-                    self.status_label.set_text(f"נפתח טרמינל ב-{shorten_home(target_dir)}")
+                    self.status_label.set_text(self.tr("status_opened_term", path=shorten_home(target_dir)))
                     return
                 except Exception:
                     pass
@@ -2214,7 +2722,8 @@ class EverythingWindow(Gtk.ApplicationWindow):
         base = os.path.basename(full_path)
         if "." in base:
             ext = base.rsplit(".", 1)[-1].lower()
-            self.set_active_ext(ext)
+            if VALID_EXT_RE.match(ext):
+                self.set_active_ext(ext)
 
     def copy_selected_text(self, full: bool = True):
         full_path, _is_dir = self.get_selected_row_info()
@@ -2224,20 +2733,27 @@ class EverythingWindow(Gtk.ApplicationWindow):
         clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
         clipboard.set_text(text, -1)
         clipboard.store()
-        self.status_label.set_text(f"הועתק ללוח: {shorten_home(text)}")
+        self.status_label.set_text(self.tr("status_copied", text=shorten_home(text)))
 
     # -------------------- Multi-Drive Indexing & Stats --------------------
 
     def load_db_stats_async(self):
         def worker():
-            cmd = ["/usr/bin/plocate", "-c", ""]
+            plocate_bin = shutil.which("plocate") or "/usr/bin/plocate"
+            cmd = [plocate_bin, "-c", ""]
             if DB_PATH.exists() and DB_PATH.stat().st_size > 0:
-                cmd = ["/usr/bin/plocate", "-d", str(DB_PATH), "-c", ""]
+                cmd = [plocate_bin, "-d", str(DB_PATH), "-c", ""]
             try:
                 res = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
                 if res.returncode == 0 and res.stdout.strip().isdigit():
                     count = int(res.stdout.strip())
-                    GLib.idle_add(self.index_count_lbl.set_text, format_count_compact(count))
+
+                    def _apply():
+                        self.indexed_count = count
+                        self.index_count_lbl.set_text(format_count_compact(count, self.lang))
+                        return False
+
+                    GLib.idle_add(_apply)
             except Exception:
                 pass
 
@@ -2296,9 +2812,8 @@ class EverythingWindow(Gtk.ApplicationWindow):
 
         self.is_indexing = True
         self.index_btn.set_sensitive(False)
-        self.status_dot.get_style_context().remove_class("status-dot-ok")
-        self.status_dot.get_style_context().add_class("status-dot-busy")
-        self.status_label.set_text("מעדכן אינדקס כוננים ברקע...")
+        self.status_dot_img.set_from_pixbuf(get_lucide_pixbuf("dot", 10, "#FB923C"))
+        self.status_label.set_text(self.tr("status_indexing"))
 
         def index_worker():
             running_wsl = is_wsl()
@@ -2339,16 +2854,15 @@ class EverythingWindow(Gtk.ApplicationWindow):
             def on_done():
                 self.is_indexing = False
                 self.index_btn.set_sensitive(True)
-                self.status_dot.get_style_context().remove_class("status-dot-busy")
-                self.status_dot.get_style_context().add_class("status-dot-ok")
+                self.status_dot_img.set_from_pixbuf(get_lucide_pixbuf("dot", 10, "#34D399"))
                 if ok:
-                    self.status_label.set_text("אינדקס כל הכוננים עודכן בהצלחה")
+                    self.status_label.set_text(self.tr("status_indexed_ok"))
                     self.populate_scope_items()
                     self.load_db_stats_async()
                     if self.search_entry.get_text().strip() or self.has_active_filters():
                         self.trigger_live_refresh()
                 else:
-                    self.status_label.set_text("מוכן לחיפוש (אינדקס קיים)")
+                    self.status_label.set_text(self.tr("status_indexed_fallback"))
                 return False
 
             GLib.idle_add(on_done)

@@ -51,6 +51,7 @@ The installer automatically checks and installs missing packages on Debian/Ubunt
   - Scope search to the selected folder or filter by its file extension
   - Copy full path or filename
 - **Sortable columns:** Sort results by name, type, path, size, or modification date.
+- **Multi-language support:** Defaults to **English (LTR)** with instant live switching to **Hebrew (RTL)** via the top-bar flag menu (saved automatically).
 
 ## Keyboard Shortcuts
 
