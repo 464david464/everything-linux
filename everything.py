@@ -39,11 +39,12 @@ RECENT_PATH = CACHE_DIR / "recent_searches.json"
 MAX_RESULTS = 500
 MAX_RECENT = 10
 
-# Prune virtual/system-internal paths, keeping /media, /mnt, /run/media for all drives
+# Prune virtual/system-internal paths, keeping /media, /mnt, /run/media for native Linux drives.
+# 9p and drvfs are excluded to prevent multi-minute hangs on slow WSL Windows mounts.
 PRUNE_FS = (
     "proc sysfs devtmpfs devpts tmpfs cgroup cgroup2 pstore securityfs "
     "debugfs tracefs hugetlbfs mqueue fusectl configfs binfmt_misc autofs "
-    "rpc_pipefs nfs nfs4 cifs smbfs squashfs"
+    "rpc_pipefs nfs nfs4 cifs smbfs squashfs 9p drvfs"
 )
 PRUNE_PATHS = (
     "/proc /sys /dev /run/lock /run/systemd /run/user /tmp /var/tmp "
@@ -51,6 +52,16 @@ PRUNE_PATHS = (
     "/var/lib/os-prober /var/lib/ceph /home/.ecryptfs /var/lib/schroot /timeshift"
 )
 PRUNE_NAMES = ".git node_modules __pycache__ .cache .cargo .rustup .npm .gradle .venv"
+
+
+def is_wsl() -> bool:
+    if os.environ.get("WSL_DISTRO_NAME") or os.environ.get("WSL_INTEROP"):
+        return True
+    try:
+        ver = Path("/proc/version").read_text(encoding="utf-8", errors="ignore").lower()
+        return "microsoft" in ver or "wsl" in ver
+    except Exception:
+        return False
 
 # File type category definitions
 CATEGORY_SPECS = [
@@ -2148,6 +2159,20 @@ class EverythingWindow(Gtk.ApplicationWindow):
         except Exception:
             pass
 
+        if is_wsl() and shutil.which("wslpath") and shutil.which("explorer.exe"):
+            try:
+                win_path = subprocess.check_output(
+                    ["wslpath", "-w", full_path], text=True, timeout=3
+                ).strip()
+                if win_path:
+                    subprocess.Popen(
+                        ["explorer.exe", f"/select,{win_path}"], start_new_session=True
+                    )
+                    self.status_label.set_text(f"נפתחה תיקיית המקור: {shorten_home(parent_dir)}")
+                    return
+            except Exception:
+                pass
+
         try:
             subprocess.Popen(["xdg-open", parent_dir], start_new_session=True)
             self.status_label.set_text(f"נפתחה תיקיית המקור: {shorten_home(parent_dir)}")
@@ -2276,14 +2301,22 @@ class EverythingWindow(Gtk.ApplicationWindow):
         self.status_label.set_text("מעדכן אינדקס כוננים ברקע...")
 
         def index_worker():
-            self.auto_mount_extra_drives()
+            running_wsl = is_wsl()
+            if not running_wsl:
+                self.auto_mount_extra_drives()
             tmp_db = CACHE_DIR / "everything.db.tmp"
+            prune_paths = PRUNE_PATHS + (" /mnt /mnt/wsl /mnt/wslg" if running_wsl else "")
+            updatedb_bin = (
+                shutil.which("updatedb.plocate")
+                or shutil.which("updatedb")
+                or "/usr/sbin/updatedb.plocate"
+            )
             cmd = [
-                "/usr/sbin/updatedb.plocate",
+                updatedb_bin,
                 "-l", "no",
                 "--prune-bind-mounts", "no",
                 "--prunefs", PRUNE_FS,
-                "--prunepaths", PRUNE_PATHS,
+                "--prunepaths", prune_paths,
                 "--prunenames", PRUNE_NAMES,
                 "-U", "/",
                 "-o", str(tmp_db),

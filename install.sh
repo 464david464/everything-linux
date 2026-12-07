@@ -97,12 +97,22 @@ fi
 # 4. Build initial plocate database across all mounted drives
 UPDATEDB_BIN="$(command -v updatedb.plocate || command -v updatedb || true)"
 if [ -n "$UPDATEDB_BIN" ]; then
-    echo "==> Building initial file index (all mounted drives)..."
+    PRUNE_FS="proc sysfs devtmpfs devpts tmpfs cgroup cgroup2 pstore securityfs debugfs tracefs hugetlbfs mqueue fusectl configfs binfmt_misc autofs rpc_pipefs nfs nfs4 cifs smbfs squashfs 9p drvfs"
+    PRUNE_PATHS="/proc /sys /dev /run/lock /run/systemd /run/user /tmp /var/tmp /var/spool /var/cache /var/lib/docker /var/lib/containers /var/lib/os-prober /var/lib/ceph /home/.ecryptfs /var/lib/schroot /timeshift"
+    PRUNE_NAMES=".git node_modules __pycache__ .cache .cargo .rustup .npm .gradle .venv"
+
+    if [ -n "${WSL_DISTRO_NAME:-}" ] || [ -n "${WSL_INTEROP:-}" ] || grep -qiE "(microsoft|wsl)" /proc/version 2>/dev/null; then
+        echo "==> WSL detected: skipping slow Windows /mnt mounts (9p/drvfs) for instant Linux indexing..."
+        PRUNE_PATHS="$PRUNE_PATHS /mnt /mnt/wsl /mnt/wslg"
+    else
+        echo "==> Building initial file index (all mounted drives)..."
+    fi
+
     "$UPDATEDB_BIN" -l no \
         --prune-bind-mounts no \
-        --prunefs "proc sysfs devtmpfs devpts tmpfs cgroup cgroup2 pstore securityfs debugfs tracefs hugetlbfs mqueue fusectl configfs binfmt_misc autofs rpc_pipefs nfs nfs4 cifs smbfs squashfs" \
-        --prunepaths "/proc /sys /dev /run/lock /run/systemd /run/user /tmp /var/tmp /var/spool /var/cache /var/lib/docker /var/lib/containers /var/lib/os-prober /var/lib/ceph /home/.ecryptfs /var/lib/schroot /timeshift" \
-        --prunenames ".git node_modules __pycache__ .cache .cargo .rustup .npm .gradle .venv" \
+        --prunefs "$PRUNE_FS" \
+        --prunepaths "$PRUNE_PATHS" \
+        --prunenames "$PRUNE_NAMES" \
         -U / \
         -o "$CACHE_DIR/everything.db.tmp" && mv -f "$CACHE_DIR/everything.db.tmp" "$CACHE_DIR/everything.db"
 
