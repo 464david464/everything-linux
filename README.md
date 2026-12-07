@@ -25,11 +25,11 @@ chmod +x install.sh
 ```
 
 ### Requirements
-- Linux (tested on Ubuntu / Linux Mint / Debian)
+- Linux (supports Ubuntu / Linux Mint / Debian, **Arch Linux / Manjaro / EndeavourOS**, and **Fedora**)
 - `plocate`
-- `python3`, `python3-gi`, `gir1.2-gtk-3.0`
+- `python3`, PyGObject + GTK3 (`python3-gi` / `python-gobject`, `gtk3`), `librsvg`
 
-The installer automatically checks and installs missing packages on Debian/Ubuntu/Mint-based distributions.
+The installer automatically checks and installs missing packages via `apt`, `pacman`, or `dnf`.
 
 ## Features
 

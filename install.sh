@@ -10,34 +10,60 @@ DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
 
 echo "==> Installing Everything Linux..."
 
-# 1. Check dependencies (plocate + Python 3 + GTK3)
-MISSING_PKGS=()
-if ! command -v plocate >/dev/null 2>&1 || ! command -v updatedb.plocate >/dev/null 2>&1; then
-    MISSING_PKGS+=("plocate")
+# 1. Check dependencies (plocate + Python 3 + GTK3 + SVG loader)
+NEED_PLOCATE=0
+NEED_GTK=0
+NEED_SVG=0
+
+if ! command -v plocate >/dev/null 2>&1 || { ! command -v updatedb.plocate >/dev/null 2>&1 && ! command -v updatedb >/dev/null 2>&1; }; then
+    NEED_PLOCATE=1
 fi
 if ! python3 -c "import gi; gi.require_version('Gtk', '3.0'); from gi.repository import Gtk" >/dev/null 2>&1; then
-    MISSING_PKGS+=("python3-gi" "gir1.2-gtk-3.0")
+    NEED_GTK=1
+fi
+if ! python3 -c "import gi; gi.require_version('GdkPixbuf', '2.0'); from gi.repository import GdkPixbuf; l = GdkPixbuf.PixbufLoader.new_with_type('svg')" >/dev/null 2>&1; then
+    NEED_SVG=1
 fi
 
-if [ "${#MISSING_PKGS[@]}" -gt 0 ]; then
-    echo "==> Missing dependencies: ${MISSING_PKGS[*]}"
+if [ "$NEED_PLOCATE" -eq 1 ] || [ "$NEED_GTK" -eq 1 ] || [ "$NEED_SVG" -eq 1 ]; then
     if command -v apt-get >/dev/null 2>&1; then
-        echo "==> Installing via apt (may prompt for sudo password)..."
+        PKGS=()
+        [ "$NEED_PLOCATE" -eq 1 ] && PKGS+=("plocate")
+        [ "$NEED_GTK" -eq 1 ] && PKGS+=("python3-gi" "gir1.2-gtk-3.0")
+        [ "$NEED_SVG" -eq 1 ] && PKGS+=("librsvg2-common")
+        echo "==> Installing missing packages via apt: ${PKGS[*]}"
         if [ -r /dev/tty ]; then
-            sudo apt-get update && sudo apt-get install -y "${MISSING_PKGS[@]}" </dev/tty
+            sudo apt-get update && sudo apt-get install -y "${PKGS[@]}" </dev/tty
         else
-            echo "Please install required packages first:"
-            echo "  sudo apt update && sudo apt install -y ${MISSING_PKGS[*]}"
+            echo "Please install required packages first: sudo apt update && sudo apt install -y ${PKGS[*]}"
+            exit 1
+        fi
+    elif command -v pacman >/dev/null 2>&1; then
+        PKGS=()
+        [ "$NEED_PLOCATE" -eq 1 ] && PKGS+=("plocate")
+        [ "$NEED_GTK" -eq 1 ] && PKGS+=("python-gobject" "gtk3")
+        [ "$NEED_SVG" -eq 1 ] && PKGS+=("librsvg")
+        echo "==> Installing missing packages via pacman: ${PKGS[*]}"
+        if [ -r /dev/tty ]; then
+            sudo pacman -S --needed --noconfirm "${PKGS[@]}" </dev/tty
+        else
+            echo "Please install required packages first: sudo pacman -S --needed ${PKGS[*]}"
             exit 1
         fi
     elif command -v dnf >/dev/null 2>&1; then
-        echo "Please install plocate and python3-gobject/gtk3 via dnf, then re-run."
-        exit 1
-    elif command -v pacman >/dev/null 2>&1; then
-        echo "Please install plocate and python-gobject/gtk3 via pacman, then re-run."
-        exit 1
+        PKGS=()
+        [ "$NEED_PLOCATE" -eq 1 ] && PKGS+=("plocate")
+        [ "$NEED_GTK" -eq 1 ] && PKGS+=("python3-gobject" "gtk3")
+        [ "$NEED_SVG" -eq 1 ] && PKGS+=("librsvg2")
+        echo "==> Installing missing packages via dnf: ${PKGS[*]}"
+        if [ -r /dev/tty ]; then
+            sudo dnf install -y "${PKGS[@]}" </dev/tty
+        else
+            echo "Please install required packages first: sudo dnf install -y ${PKGS[*]}"
+            exit 1
+        fi
     else
-        echo "Please install: ${MISSING_PKGS[*]} and re-run this script."
+        echo "Please install plocate, python-gobject (PyGObject), gtk3, and librsvg, then re-run."
         exit 1
     fi
 fi

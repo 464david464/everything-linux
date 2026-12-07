@@ -25,11 +25,11 @@ chmod +x install.sh
 ```
 
 ### דרישות מערכת
-- Linux (נבדק על Ubuntu / Linux Mint / Debian)
+- Linux (תומך ב-Ubuntu / Linux Mint / Debian, **Arch Linux / Manjaro / EndeavourOS** ו-**Fedora**)
 - `plocate`
-- `python3`, `python3-gi`, `gir1.2-gtk-3.0`
+- `python3`, PyGObject + GTK3 (`python3-gi` / `python-gobject`, `gtk3`), `librsvg`
 
-סקריפט ההתקנה בודק ומתקין אוטומטית חבילות חסרות במערכות מבוססות Debian/Ubuntu/Mint.
+סקריפט ההתקנה בודק ומתקין אוטומטית חבילות חסרות באמצעות `apt`, `pacman` או `dnf`.
 
 ## יכולות עיקריות
 
