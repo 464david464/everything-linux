@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="256" height="256" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Soft Drop Shadow under Squircle (Pure SVG 1.1) -->
+    <linearGradient id="tileShadowGrad" x1="128" y1="22" x2="128" y2="246" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.45"/>
+    </linearGradient>
+
+    <!-- Deep Obsidian / Carbon Squircle Background (Linear / Raycast aesthetic) -->
+    <linearGradient id="bgGrad" x1="28" y1="16" x2="228" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#262C38"/>
+      <stop offset="42%" stop-color="#151921"/>
+      <stop offset="100%" stop-color="#0B0D12"/>
+    </linearGradient>
+
+    <!-- Subtle Top Ambient Sheen -->
+    <linearGradient id="topSheen" x1="128" y1="16" x2="128" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.13"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Crisp Rim Highlight -->
+    <linearGradient id="rimGrad" x1="128" y1="14" x2="128" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#586378" stop-opacity="0.9"/>
+      <stop offset="50%" stop-color="#282F3D" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#141821" stop-opacity="0.95"/>
+    </linearGradient>
+
+    <!-- Warm Ambient Glow Behind Magnifying Glass -->
+    <radialGradient id="ambientGlow" cx="114" cy="112" r="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF821C" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#F97316" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#F97316" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Signature Luminous Amber-Orange Ring -->
+    <linearGradient id="ringGrad" x1="56" y1="48" x2="174" y2="174" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFD166"/>
+      <stop offset="35%" stop-color="#FF8C1A"/>
+      <stop offset="75%" stop-color="#F25611"/>
+      <stop offset="100%" stop-color="#C83B08"/>
+    </linearGradient>
+
+    <!-- Ring Top-Left Specular Arc -->
+    <linearGradient id="ringHighlight" x1="68" y1="54" x2="138" y2="110" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF5D6" stop-opacity="0.95"/>
+      <stop offset="65%" stop-color="#FFC266" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#FF8C1A" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Sculpted Handle Gradient -->
+    <linearGradient id="handleGrad" x1="156" y1="156" x2="206" y2="206" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF9426"/>
+      <stop offset="52%" stop-color="#EA580C"/>
+      <stop offset="100%" stop-color="#A62F07"/>
+    </linearGradient>
+
+    <!-- Precision Optical Lens Interior -->
+    <radialGradient id="lensGlass" cx="96" cy="90" r="66" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#303B4E"/>
+      <stop offset="52%" stop-color="#171C26"/>
+      <stop offset="100%" stop-color="#0D1017"/>
+    </radialGradient>
+
+    <!-- Clean Optical Glass Reflection Crescent -->
+    <linearGradient id="glassGlint" x1="74" y1="68" x2="128" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.36"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Soft Layered Base Shadow -->
+  <rect x="18" y="22" width="220" height="222" rx="54" fill="url(#tileShadowGrad)"/>
+
+  <!-- Main Obsidian Squircle -->
+  <rect x="16" y="14" width="224" height="224" rx="54" fill="url(#bgGrad)" stroke="url(#rimGrad)" stroke-width="3.5"/>
+
+  <!-- Subtle Top Glass Sheen -->
+  <rect x="19" y="17" width="218" height="106" rx="51" fill="url(#topSheen)"/>
+
+  <!-- Warm Amber Ambient Glow -->
+  <circle cx="114" cy="112" r="96" fill="url(#ambientGlow)"/>
+
+  <!-- Subtle Offset Shadow Under Magnifier (Pure Vector) -->
+  <g opacity="0.45" transform="translate(0, 7)">
+    <path d="M158 158L200 200" stroke="#000000" stroke-width="28" stroke-linecap="round"/>
+    <circle cx="112" cy="110" r="56" fill="#000000" stroke="#000000" stroke-width="18"/>
+  </g>
+
+  <!-- Handle Collar -->
+  <path d="M149 149L164 164" stroke="#9A3412" stroke-width="22" stroke-linecap="round"/>
+
+  <!-- Main Handle -->
+  <path d="M158 158L200 200" stroke="url(#handleGrad)" stroke-width="26" stroke-linecap="round"/>
+  <!-- Handle Top Specular Edge -->
+  <path d="M161 154L196 189" stroke="#FFD699" stroke-width="4.5" stroke-linecap="round" stroke-opacity="0.55"/>
+
+  <!-- Optical Lens Interior -->
+  <circle cx="112" cy="110" r="55" fill="url(#lensGlass)"/>
+
+  <!-- Subtle Precision Inner Reticle Ring -->
+  <circle cx="112" cy="110" r="35" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1.5"/>
+
+  <!-- Optical Glass Reflection Crescent -->
+  <path d="M72 98C74 75 93 61 116 63C124 64 131 67 137 72C125 68 112 69 101 76C88 84 80 96 76 109C73 106 72 102 72 98Z" fill="url(#glassGlint)"/>
+
+  <!-- Luminous Amber-Orange Ring -->
+  <circle cx="112" cy="110" r="56" stroke="url(#ringGrad)" stroke-width="18"/>
+
+  <!-- Crisp Specular Rim Highlight on Ring -->
+  <path d="M71 73C88 56 114 52 136 61" stroke="url(#ringHighlight)" stroke-width="4.2" stroke-linecap="round"/>
+</svg>
