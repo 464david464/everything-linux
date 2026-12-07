@@ -23,7 +23,7 @@ import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 gi.require_version("GdkPixbuf", "2.0")
-from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, GObject, Gtk, Pango
 
 APP_ID = "io.github.everything_linux.SearchApp"
 APP_DIR = Path(__file__).resolve().parent
@@ -1547,7 +1547,7 @@ class EverythingWindow(Gtk.ApplicationWindow):
         # 10: full_path (str)
         # 11: is_dir (bool)
         self.store = Gtk.ListStore(
-            GdkPixbuf.Pixbuf, str, str, str, str, str, str, int, str, float, str, bool
+            GdkPixbuf.Pixbuf, str, str, str, str, str, str, GObject.TYPE_INT64, str, float, str, bool
         )
 
         scrolled = Gtk.ScrolledWindow()
@@ -2467,34 +2467,36 @@ class EverythingWindow(Gtk.ApplicationWindow):
             return False
 
         self.treeview.set_model(None)
-        self.store.clear()
-        for (
-            name,
-            is_dir,
-            name_markup,
-            display_parent,
-            size_str,
-            size_bytes,
-            mtime_str,
-            mtime_raw,
-            full_path,
-        ) in raw_rows:
-            icon_pb, type_markup, type_sort = classify_file_visuals(name, is_dir, self.lang)
-            self.store.append((
-                icon_pb,
+        try:
+            self.store.clear()
+            for (
+                name,
+                is_dir,
                 name_markup,
-                name.lower(),
-                type_markup,
-                type_sort,
                 display_parent,
                 size_str,
                 size_bytes,
                 mtime_str,
                 mtime_raw,
                 full_path,
-                is_dir,
-            ))
-        self.treeview.set_model(self.store)
+            ) in raw_rows:
+                icon_pb, type_markup, type_sort = classify_file_visuals(name, is_dir, self.lang)
+                self.store.append((
+                    icon_pb,
+                    name_markup,
+                    name.lower(),
+                    type_markup,
+                    type_sort,
+                    display_parent,
+                    size_str,
+                    int(size_bytes),
+                    mtime_str,
+                    float(mtime_raw),
+                    full_path,
+                    is_dir,
+                ))
+        finally:
+            self.treeview.set_model(self.store)
 
         self.latency_badge.set_text(f"{elapsed_ms:.1f}ms")
         self.latency_badge.show()
