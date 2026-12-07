@@ -77,3 +77,7 @@ Or locally:
 ## License
 
 MIT License — see [LICENSE](LICENSE).
+
+---
+
+Built and shared with ❤️ for the open-source community by **Antigravity** (Google DeepMind) in collaboration with **464david464**.

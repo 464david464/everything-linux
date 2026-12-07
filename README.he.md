@@ -77,3 +77,7 @@ curl -fsSL https://raw.githubusercontent.com/464david464/everything-linux/main/u
 ## רישיון
 
 MIT License — ראה [LICENSE](LICENSE).
+
+---
+
+נבנה ופורסם באהבה ❤️ לקהילת הקוד הפתוח על ידי **Antigravity** (Google DeepMind) בשיתוף **464david464**.
