@@ -1,18 +1,22 @@
+<p align="right">
+  <strong>English</strong> | <a href="README.he.md">עברית</a>
+</p>
+
 # Everything Linux
 
-אפליקציית שולחן עבודה מהירה לחיפוש קבצים ותיקיות בכל הכוננים במערכת **Linux**, מבוססת על מנוע האינדוקס **`plocate`** (חיפוש במילי-שניות על פני מיליוני קבצים) ועל **Python + GTK3**.
+A fast desktop file and folder search application for **Linux** that searches across all drives in milliseconds. Powered by **`plocate`** and built with **Python + GTK3**.
 
-> **תאימות מערכת הפעלה:** האפליקציה מיועדת ל-**Linux בלבד** (מבוססת `plocate` ו-GTK3). למשתמשי Windows מומלץ להשתמש בגרסה המקורית של [voidtools Everything](https://www.voidtools.com/).
+> **Platform note:** This application is for **Linux only** (relies on `plocate` and GTK3). For Windows, use the native [voidtools Everything](https://www.voidtools.com/).
 
-## התקנה מהירה בפקודה אחת (Linux)
+## Quick Install (One Command)
 
-הדבק את הפקודה הבאה בטרמינל — התוכנה תותקן אוטומטית, תיצור אייקון בשולחן העבודה ובתפריט האפליקציות, ותבנה אינדקס ראשוני לכל הכוננים המחוברים:
+Run the following command in your terminal. It checks dependencies, installs the app, creates Desktop and Application Menu shortcuts, adds the `everything-linux` CLI command, and builds the initial index across all mounted drives:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/464david464/everything-linux/main/install.sh | bash
 ```
 
-### התקנה ידנית דרך Git
+### Manual Install via Git
 ```bash
 git clone https://github.com/464david464/everything-linux.git
 cd everything-linux
@@ -20,52 +24,56 @@ chmod +x install.sh
 ./install.sh
 ```
 
-### דרישות מערכת
-- Linux (נבדק על Ubuntu / Linux Mint / Debian)
+### Requirements
+- Linux (tested on Ubuntu / Linux Mint / Debian)
 - `plocate`
 - `python3`, `python3-gi`, `gir1.2-gtk-3.0`
 
-סקריפט ההתקנה בודק ומתקין אוטומטית חבילות חסרות במערכות מבוססות Debian/Ubuntu/Mint.
+The installer automatically checks and installs missing packages on Debian/Ubuntu/Mint-based distributions.
 
-## יכולות עיקריות
+## Features
 
-- **חיפוש מיידי בכל הכוננים:** תוצאות בזמן אמת תוך מילי-שניות על פני `/` כולל כוננים משניים וחיצוניים (`/media`, `/mnt`, `/run/media`).
-- **סינון לפי סוג קובץ / תיקייה:**
-  - קטגוריות מהירות: הכל, תיקיות בלבד, קבצים בלבד, מסמכים, תמונות, וידאו, אודיו, קוד, ארכיונים.
-  - סינון לפי סיומת מדויקת (בחירה מתפריט או הזנת כל סיומת חופשית).
-  - סינון לפי כונן או תיקיית מקור (כולל בחירת תיקייה מותאמת אישית).
-  - מתג להסתרת קבצים ותיקיות מוסתרים.
-- **אופרטורים בשורת החיפוש:**
-  - `*.pdf` — חיפוש לפי תבנית סיומת
-  - `ext:mp4` — סינון לפי סיומת
-  - `folder:` / `file:` — הגבלה לתיקיות בלבד או קבצים בלבד
-- **חיפושים אחרונים:** שמירה אוטומטית של היסטוריית חיפושים לגישה מהירה בלחיצה.
-- **תפריט קליק ימני:**
-  - פתיחת תיקיית המקור והדגשת הקובץ במנהל הקבצים
-  - פתיחת הקובץ או התיקייה
-  - פתיחת טרמינל בתיקיית המקור
-  - סינון חיפוש בתוך התיקייה או לפי סיומת הקובץ
-  - העתקת נתיב מלא או שם קובץ
-- **מיון תוצאות:** מיון לפי שם, סוג, נתיב, גודל או תאריך שינוי.
+- **Instant multi-drive search:** Sub-10ms live search across `/`, including secondary and external drives mounted under `/media`, `/mnt`, and `/run/media`.
+- **Filtering by folder type, file type, extension, and location:**
+  - Quick category filters: All, Folders, Files, Documents, Images, Video, Audio, Code, Archives.
+  - Exact file extension filter (pick from common extensions or enter any custom extension).
+  - Drive / folder scope selector (all drives, Home, Desktop, Downloads, Documents, mounted external drives, or any custom folder).
+  - Toggle to hide or show hidden dotfiles and dot-directories.
+- **Inline search operators:**
+  - `*.pdf` — glob extension matching
+  - `ext:mp4` — filter by extension
+  - `folder:` / `file:` — restrict results to folders only or files only
+- **Recent searches:** Automatically stores recent queries for one-click reuse, with an option to clear history.
+- **Right-click context menu:**
+  - Open containing folder and highlight the file in the file manager
+  - Open file or folder
+  - Open terminal in the containing folder
+  - Scope search to the selected folder or filter by its file extension
+  - Copy full path or filename
+- **Sortable columns:** Sort results by name, type, path, size, or modification date.
 
-## קיצורי מקלדת
+## Keyboard Shortcuts
 
-| קיצור | פעולה |
+| Shortcut | Action |
 |---|---|
-| `Ctrl+F` / `Ctrl+L` | מיקוד בשורת החיפוש |
-| `↓` / `↑` | מעבר בין שורת החיפוש לטבלת התוצאות |
-| `Enter` | פתיחת קובץ / תיקייה נבחרים |
-| `Ctrl+Enter` | פתיחת תיקיית המקור והדגשת הקובץ |
-| `Ctrl+C` | העתקת נתיב מלא של הפריט הנבחר |
-| `Alt+1` עד `Alt+9` | החלפה מהירה בין קטגוריות הסינון |
-| `Esc` | ניקוי שורת החיפוש / איפוס מסננים |
+| `Ctrl+F` / `Ctrl+L` | Focus search bar |
+| `↓` / `↑` | Move between search bar and results list |
+| `Enter` | Open selected file or folder |
+| `Ctrl+Enter` | Open containing folder and highlight file |
+| `Ctrl+C` | Copy full path of selected item |
+| `Alt+1` – `Alt+9` | Switch category filters |
+| `Esc` | Clear search / reset active filters |
 
-## הסרה
+## Uninstall
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/464david464/everything-linux/main/uninstall.sh | bash
 ```
-או מקומית:
+Or locally:
 ```bash
 ~/.local/share/everything-linux/uninstall.sh
 ```
+
+## License
+
+MIT License — see [LICENSE](LICENSE).
