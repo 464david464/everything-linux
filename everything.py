@@ -35,6 +35,7 @@ HOME_STR = str(HOME_DIR)
 CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME") or (HOME_DIR / ".cache")) / "everything-linux"
 CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME") or (HOME_DIR / ".config")) / "everything-linux"
 DB_PATH = CACHE_DIR / "everything.db"
+HOME_DB_PATH = CACHE_DIR / "home.db"
 RECENT_PATH = CACHE_DIR / "recent_searches.json"
 SETTINGS_PATH = CONFIG_DIR / "settings.json"
 
@@ -54,6 +55,19 @@ PRUNE_PATHS = (
     "/var/lib/os-prober /var/lib/ceph /home/.ecryptfs /var/lib/schroot /timeshift"
 )
 PRUNE_NAMES = ".git node_modules __pycache__ .cache .cargo .rustup .npm .gradle .venv"
+HOME_PRUNE_NAMES = PRUNE_NAMES + " .local .mozilla .config .var .steam .wine"
+
+
+def get_active_db_arg() -> str:
+    """Returns colon-separated plocate DB path(s): fast home.db + full everything.db."""
+    dbs = []
+    for p in (HOME_DB_PATH, DB_PATH):
+        try:
+            if p.exists() and p.stat().st_size > 0:
+                dbs.append(str(p))
+        except OSError:
+            pass
+    return ":".join(dbs)
 
 
 def is_wsl() -> bool:
@@ -1227,6 +1241,7 @@ class EverythingWindow(Gtk.ApplicationWindow):
         self.current_search_seq = 0
         self.active_proc = None
         self.is_indexing = False
+        self.is_home_indexing = False
         self.recent_searches = self.load_recent_searches()
         self.category_buttons = {}
         self.main_vbox = None
@@ -1236,9 +1251,12 @@ class EverythingWindow(Gtk.ApplicationWindow):
         self.refresh_recent_bar()
 
         self.connect("key-press-event", self.on_window_key_press)
+        self.connect("notify::is-active", self._on_window_active_changed)
 
         GLib.idle_add(self.load_db_stats_async)
+        GLib.idle_add(self.refresh_home_index, False)
         GLib.idle_add(self.check_and_update_index, False)
+        GLib.timeout_add_seconds(60, self._periodic_home_refresh)
 
     def tr(self, key: str, **kwargs) -> str:
         val = TRANSLATIONS.get(self.lang, TRANSLATIONS["en"]).get(key, key)
@@ -2284,8 +2302,9 @@ class EverythingWindow(Gtk.ApplicationWindow):
 
         plocate_bin = shutil.which("plocate") or "/usr/bin/plocate"
         cmd = [plocate_bin, "-i", "-N"]
-        if DB_PATH.exists() and DB_PATH.stat().st_size > 0:
-            cmd.extend(["-d", str(DB_PATH)])
+        db_arg = get_active_db_arg()
+        if db_arg:
+            cmd.extend(["-d", db_arg])
 
         cat_exts = CATEGORY_MAP.get(eff_cat)
         use_regex = False
@@ -2353,9 +2372,13 @@ class EverythingWindow(Gtk.ApplicationWindow):
             raw_lines = [line for line in stdout.splitlines() if line.strip()]
 
             filtered_paths = []
+            seen_paths = set()
             scope_prefix = (eff_scope.rstrip("/") + "/") if eff_scope else ""
 
             for p in raw_lines:
+                if p in seen_paths:
+                    continue
+                seen_paths.add(p)
                 if scope_prefix and not (p.startswith(scope_prefix) or p == eff_scope.rstrip("/")):
                     continue
                 if eff_hide_hidden:
@@ -2799,14 +2822,90 @@ class EverythingWindow(Gtk.ApplicationWindow):
 
         inspect_nodes(data.get("blockdevices") or [])
 
+    def _on_window_active_changed(self, _win, _pspec):
+        if self.get_property("is-active"):
+            self.refresh_home_index(False)
+
+    def _periodic_home_refresh(self):
+        self.refresh_home_index(False)
+        return True
+
+    def refresh_home_index(self, force: bool = False):
+        """
+        Fast Tier-1 index of $HOME (~1-2s) so newly created/downloaded files
+        appear automatically without waiting for a full all-drives rescan.
+        """
+        if self.is_home_indexing:
+            return False
+
+        needs_update = force or (not HOME_DB_PATH.exists())
+        if not needs_update and HOME_DB_PATH.exists():
+            try:
+                age_sec = time.time() - HOME_DB_PATH.stat().st_mtime
+                if age_sec > 20:
+                    needs_update = True
+            except OSError:
+                needs_update = True
+
+        if not needs_update:
+            return False
+
+        self.is_home_indexing = True
+
+        def home_worker():
+            tmp_db = CACHE_DIR / "home.db.tmp"
+            updatedb_bin = (
+                shutil.which("updatedb.plocate")
+                or shutil.which("updatedb")
+                or "/usr/sbin/updatedb.plocate"
+            )
+            cmd = [
+                updatedb_bin,
+                "-l", "no",
+                "--prune-bind-mounts", "no",
+                "--prunefs", PRUNE_FS,
+                "--prunepaths", PRUNE_PATHS,
+                "--prunenames", HOME_PRUNE_NAMES,
+                "-U", HOME_STR,
+                "-o", str(tmp_db),
+            ]
+            ok = False
+            try:
+                res = subprocess.run(cmd, capture_output=True, text=True, timeout=45)
+                if res.returncode == 0 and tmp_db.exists() and tmp_db.stat().st_size > 0:
+                    os.replace(tmp_db, HOME_DB_PATH)
+                    ok = True
+            except Exception:
+                pass
+            finally:
+                try:
+                    if tmp_db.exists():
+                        tmp_db.unlink()
+                except Exception:
+                    pass
+
+            def on_home_done():
+                self.is_home_indexing = False
+                if ok and (self.search_entry.get_text().strip() or self.has_active_filters()):
+                    self.trigger_live_refresh()
+                return False
+
+            GLib.idle_add(on_home_done)
+
+        threading.Thread(target=home_worker, daemon=True).start()
+        return False
+
     def check_and_update_index(self, force: bool = False):
+        if force:
+            self.refresh_home_index(True)
+
         if self.is_indexing:
             return False
 
         needs_update = force or (not DB_PATH.exists())
         if not needs_update and DB_PATH.exists():
             age_sec = time.time() - DB_PATH.stat().st_mtime
-            if age_sec > 3600 * 6:
+            if age_sec > 1800:  # Auto-refresh full all-drives DB every 30 minutes
                 needs_update = True
 
         if not needs_update:
