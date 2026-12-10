@@ -6,6 +6,21 @@
 
 A fast desktop file and folder search application for **Linux** that searches across all drives in milliseconds. Powered by **`plocate`** and built with **Python + GTK3**.
 
+<p align="center">
+  <img src="screen-shots/EN/search-results.png" alt="Everything Linux — instant search results across all drives" width="100%">
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="screen-shots/EN/home.png" alt="Home screen with search tips"></td>
+    <td width="50%"><img src="screen-shots/EN/extension-filter.png" alt="Filter by exact file extension"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Home screen with quick search tips</sub></td>
+    <td align="center"><sub>Filter by exact file extension</sub></td>
+  </tr>
+</table>
+
 > **Platform note:** This application is for **Linux only** (relies on `plocate` and GTK3). For Windows, use the native [voidtools Everything](https://www.voidtools.com/).
 
 ## Quick Install (One Command)
@@ -81,4 +96,4 @@ MIT License — see [LICENSE](LICENSE).
 
 ---
 
-Built and shared with ❤️ for the open-source community by **Antigravity** (Google DeepMind) in collaboration with **464david464**.
+Built and shared with ❤️ for the open-source community by **Antigravity** (Google DeepMind)

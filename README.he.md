@@ -6,6 +6,21 @@
 
 אפליקציית שולחן עבודה מהירה לחיפוש קבצים ותיקיות בכל הכוננים במערכת **Linux**, מבוססת על מנוע האינדוקס **`plocate`** (חיפוש במילי-שניות על פני מיליוני קבצים) ועל **Python + GTK3**.
 
+<p align="center">
+  <img src="screen-shots/HE/search-results.png" alt="Everything Linux — תוצאות חיפוש מיידיות בכל הכוננים" width="100%">
+</p>
+
+<table dir="rtl">
+  <tr>
+    <td width="50%"><img src="screen-shots/HE/home.png" alt="מסך הבית עם טיפים לחיפוש"></td>
+    <td width="50%"><img src="screen-shots/HE/extension-filter.png" alt="סינון לפי סיומת מדויקת"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>מסך הבית עם טיפים לחיפוש מהיר</sub></td>
+    <td align="center"><sub>סינון לפי סיומת קובץ מדויקת</sub></td>
+  </tr>
+</table>
+
 > **תאימות מערכת הפעלה:** האפליקציה מיועדת ל-**Linux בלבד** (מבוססת `plocate` ו-GTK3). למשתמשי Windows מומלץ להשתמש בגרסה המקורית של [voidtools Everything](https://www.voidtools.com/).
 
 ## התקנה מהירה בפקודה אחת (Linux)
