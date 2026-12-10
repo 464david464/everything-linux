@@ -31,6 +31,18 @@
 curl -fsSL https://raw.githubusercontent.com/464david464/everything-linux/main/install.sh | bash
 ```
 
+### התקנה מחבילת ‎.deb (Ubuntu / Linux Mint / Debian)
+
+הורד את הקובץ `everything-linux_<version>_all.deb` מ[הגרסה האחרונה](https://github.com/464david464/everything-linux/releases/latest), ואז לחץ עליו פעמיים או הרץ:
+
+```bash
+sudo apt install ./everything-linux_*_all.deb
+```
+
+`apt` מתקין אוטומטית את כל התלויות. האפליקציה תופיע בתפריט האפליקציות וכפקודה `everything-linux`, והאינדקס נבנה בהפעלה הראשונה. להסרה: `sudo apt remove everything-linux`.
+
+לבניית החבילה בעצמך: `packaging/build-deb.sh 1.0.0` (הקובץ נוצר בתיקייה `dist/`).
+
 ### התקנה ידנית דרך Git
 ```bash
 git clone https://github.com/464david464/everything-linux.git

@@ -31,6 +31,18 @@ Run the following command in your terminal. It checks dependencies, installs the
 curl -fsSL https://raw.githubusercontent.com/464david464/everything-linux/main/install.sh | bash
 ```
 
+### Install the .deb package (Ubuntu / Linux Mint / Debian)
+
+Download `everything-linux_<version>_all.deb` from the [latest release](https://github.com/464david464/everything-linux/releases/latest), then double-click it or run:
+
+```bash
+sudo apt install ./everything-linux_*_all.deb
+```
+
+`apt` installs all dependencies automatically. The app appears in your Applications menu and as the `everything-linux` command; the file index is built on first launch. Remove with `sudo apt remove everything-linux`.
+
+To build the package yourself: `packaging/build-deb.sh 1.0.0` (output goes to `dist/`).
+
 ### Manual Install via Git
 ```bash
 git clone https://github.com/464david464/everything-linux.git
